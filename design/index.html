@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Party • After Hours</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground, #24242a);font:14px var(--font-sans,Arial,sans-serif)}main{max-width:680px;margin:auto}nav{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 16px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button:hover{filter:brightness(.93)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible{outline:3px solid #4980ff;outline-offset:2px}
+nav button{padding:7px 10px;border-radius:20px;font-size:12px;background:var(--secondary,#eeeef2)}nav .on{background:var(--foreground,#202127);color:var(--background,white)}
+section{max-width:390px;margin:auto}article{container-type:inline-size}
+.phone{font:4cqw/1.3 Arial,sans-serif;letter-spacing:-.02em;background:var(--paper);color:var(--ink);border-radius:5cqw;overflow:hidden;padding:5.5cqw;min-height:180cqw;display:flex;flex-direction:column;position:relative;isolation:isolate}
+
+.b{--paper:#0e1020;--ink:#f7f7ff;--accent:#b4a1ff;--second:#27283f;--third:#22283d;--radius:5cqw;--line:1px solid #ffffff20;background:radial-gradient(ellipse at 70% 22%,#262249,transparent 58%),var(--paper)}
+
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:2cqw}header{height:10cqw;margin-bottom:7cqw}header button,.round{display:grid;place-items:center;width:10cqw;height:10cqw;border-radius:50%;background:var(--second);border:var(--line);font-size:4cqw;font-weight:bold}
+.brand{display:flex;align-items:center;font-size:5.4cqw;font-weight:1000;letter-spacing:-.07em;gap:1.6cqw;margin-right:auto}.brand svg{width:7cqw;height:7cqw}.b .brand svg,.b small{color:#b4a1ff}
+h1,h2,p{margin:0}h1{font-size:10cqw;line-height:.96;letter-spacing:-.075em;font-weight:950;margin:3cqw 0 5cqw}h2{font-size:6cqw;letter-spacing:-.05em;line-height:1.05}p{opacity:.79;line-height:1.45}small{font: bold 3cqw/1.3 monospace;letter-spacing:.08em;text-transform:uppercase}.b h1{font-weight:700}
+.box,.action,input{border-radius:var(--radius);background:var(--third);border:var(--line);padding:4cqw;box-shadow:var(--shadow);width:100%}.action{font-weight:bold;font-size:4.6cqw;min-height:13cqw;background:var(--ink);color:var(--paper);box-shadow:none}.b .action{background:var(--accent);color:#110e21}.plain{font-weight:bold;padding:3cqw;width:100%}.stack{display:grid;gap:3.5cqw}.grow{flex:1;min-height:4cqw}footer{margin-top:6cqw;font-size:3.5cqw;opacity:.85}footer i,.dot{display:inline-block;width:2.6cqw;height:2.6cqw;background:#23bd72;border-radius:50%;margin-right:1cqw}
+svg{display:block;width:100%}.icon{width:6cqw;height:6cqw;flex-shrink:0}.menu{text-align:left;font-size:5.5cqw;letter-spacing:-.055em;font-weight:800}.menu span{margin-left:auto}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}.tiles .menu{font-size:4.5cqw;letter-spacing:-.04em;padding:4cqw;line-height:1.2}.tiles .icon{width:8cqw;height:8cqw;color:#a6f5dc;margin-bottom:6cqw}.tiles button:nth-child(2) svg{color:#c5a6ff}.bingo{background:linear-gradient(145deg,#46299e,#7349f6 60%,#4338af);padding:0 0 5cqw;overflow:hidden;margin-bottom:3cqw}.bingo .row{padding:0 5cqw;font-size:6.5cqw}.bingo span{background:white;color:#312264;border:0}.bingo svg{margin:-2cqw 0}
+
+.cam{height:87cqw;border-radius:var(--radius);background:linear-gradient(135deg,#827563,#322d31);display:grid;place-items:center;position:relative;margin:5cqw 0}.cam svg{width:52cqw;transform:rotate(9deg);box-shadow:2cqw 3cqw 6cqw #1118}.cam:after{content:'';position:absolute;inset:10cqw;border:1cqw solid white;border-radius:5cqw;mask:conic-gradient(at 50% 50%,transparent 30deg,black 30deg 60deg,transparent 60deg 120deg,black 120deg 150deg,transparent 150deg 210deg,black 210deg 240deg,transparent 240deg 300deg,black 300deg 330deg,transparent 330deg)}
+input{padding:3cqw;box-shadow:none;background:var(--paper);font-size:4cqw}.filters{display:flex;gap:1cqw;justify-content:space-between}.filters button{font-size:3.4cqw;padding:2cqw 1cqw;border-bottom:.65cqw solid transparent}.filters .active{border-color:var(--accent);font-weight:bold}.item{width:100%;text-align:left;min-height:15cqw;gap:3cqw}.item div:nth-child(2){flex:1;min-width:0}.item b,.item p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item p{font-size:3.5cqw}.cover{width:13cqw;height:13cqw;overflow:hidden;border-radius:1cqw}.item strong{font-size:6cqw}.chosen{outline:.8cqw solid var(--accent);outline-offset:1cqw;border-radius:1cqw}
+.stage{text-align:center;background:var(--colour);color:#12111a;border-radius:var(--radius);border:var(--line);box-shadow:var(--shadow);padding:6cqw 2cqw;margin:5cqw 0}.stage small{color:inherit}.stage h1{font-size:7.6cqw;margin:3cqw 0}.clock{margin:7cqw auto 3cqw;width:58cqw;aspect-ratio:1;border-radius:50%;background:conic-gradient(currentColor var(--pct,100%),#1112 0);display:grid;place-items:center}.clock div{width:53cqw;aspect-ratio:1;display:grid;place-content:center;background:var(--colour);border-radius:50%;font-weight:800;font-size:26cqw;letter-spacing:-.09em;padding-right:2cqw;line-height:1}.clock small{font-size:3.3cqw;margin:1cqw 0 0 2cqw}.b .stage{background:radial-gradient(circle,#ffffff15,transparent),#ffffff05;color:var(--colour)}.b .clock div{background:#16162b}
+.disc{width:73cqw;margin:3cqw auto 6cqw;position:relative}.disc svg{border-radius:50%}.outcome{animation:appear 2.3s step-end}@keyframes appear{from{opacity:0}to{opacity:1}}.spinning{animation:roll 2s cubic-bezier(.15,.55,.18,1) both}@keyframes roll{from{transform:rotate(-1080deg)}}.disc:before{content:'▼';position:absolute;top:-5cqw;left:45%;font-size:8cqw;z-index:2}.album{margin:5cqw auto;width:64cqw;border-radius:var(--radius);overflow:hidden}.stage .album{width:47cqw}.note{font-size:12px;margin:12px 0;opacity:.75}.b .hero{margin:auto 0}
+@media(prefers-reduced-motion:reduce){.spinning,.outcome{animation:none}}
+</style>
+<main><nav aria-label="Compare screens"></nav><section><article data-i="0"><div id="p0" class="phone b"></div></article></section><div class="note">Interactive study · Sample accounts, scans and silent playback. Playlist edits stay in this browser when storage is available.</div></main>
+<script>
+const $=s=>document.querySelector(s), screens=['Menu','Connect','Account','Scan','Player','Build','Bingo','Spin','Guess','Reveal']
+const svg=(body,w=100,h=w)=>'<svg aria-hidden="true" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>'
+const icons={
+'Scan QR code':'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h1v2h2v1',
+'Build a playlist':'M3 5h12M3 10h10M3 15h6M17 11v10M12 16h10',
+'Bingo mode':'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18M5 5l2 2m0-2L5 7m6 4 2 2m0-2-2 2m6 4 2 2m0-2-2 2'}
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
+const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const star=(x,y,r,c)=>'<path fill="'+c+'" transform="translate('+x+' '+y+') scale('+r/10+')" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10"/>'
+const logo=svg(rep(5,j=>'<rect x="'+(j*20+2)+'" y="'+[34,16,1,24,37][j]+'" width="15" rx="8" height="'+[32,68,98,52,26][j]+'" fill="currentColor"/>'))
+function orbit(i){return svg(`<defs><radialGradient id="g${i}" cx=".32" cy=".2" r=".8"><stop stop-color="#fcfafb"/><stop offset=".24" stop-color="#d5cdff"/><stop offset=".53" stop-color="#a290ff"/><stop offset=".78" stop-color="#613ad2"/><stop offset="1" stop-color="#201459"/></radialGradient></defs>
+${rep(32,j=>star((j*93)%300,(j*j*17)%173,1+j%3,'#ede5ff'))}
+<g transform="rotate(-22 150 90)">${rep(3,j=>'<ellipse cx="150" cy="90" rx="'+(116+j*14)+'" ry="'+(29+j*7)+'" fill="none" stroke="#c3aaff"/>')}
+<circle cx="150" cy="90" r="73" fill="url(#g${i})"/><circle cx="150" cy="90" r="39" fill="#f3f1ff"/><text x="150" y="110" text-anchor="middle" font-size="57" font-weight="900" fill="#36237b">7</text>
+${rep(3,j=>'<path d="M'+(34-j*14)+' 90a'+(116+j*14)+' '+(29+j*7)+' 0 0 0 '+(232+j*28)+' 0" fill="none" stroke="#ede7ff" stroke-width="1.5"/>')}</g>
+<circle cx="46" cy="68" r="14" fill="url(#g${i})"/><circle cx="243" cy="137" r="9" fill="url(#g${i})"/>${star(230,41,20,'#a4ffdf')+star(81,143,12,'white')}`,300,180)}
+function art(j,c='#ff4827',bg='none'){return svg('<rect width="100" height="100" fill="'+bg+'"/><g fill="'+c+'">'+[
+rep(4,k=>'<rect x="'+(k%2*54+2)+'" y="'+(Math.floor(k/2)*54+2)+'" width="42" height="42" rx="'+(k===3?21:0)+'"/>'),
+rep(5,k=>'<path d="M3 '+(31+k*16)+'l94-28v12L3 '+(43+k*16)+'z"/>'),
+rep(12,k=>'<rect x="41" y="1" width="18" height="60" transform="rotate('+k*30+' 50 50)"/>')+'<circle cx="50" cy="50" r="12" fill="'+(bg==='none'?'#f5f5f0':bg)+'"/>'
+][j%3]+'</g>')}
+function hero(i){return '<div class="hero">'+orbit(i)+'</div>'}
+const songs=[
+['Midnight City','M83',2011,'Hurry Up, We’re Dreaming'],['Dancing Queen','ABBA',1976,'Arrival'],['One More Time','Daft Punk',2000,'Discovery'],['Dreams','Fleetwood Mac',1977,'Rumours'],['Super Trouper','ABBA',1980,'Super Trouper'],['Digital Love','Daft Punk',2001,'Discovery'],['Levitating','Dua Lipa',2020,'Future Nostalgia'],['Go Your Own Way','Fleetwood Mac',1976,'Rumours']]
+const mixes={'Party starters':[0,1,2,3,4,5,6,7],'Disco fever':[1,2,4,5],'Road trip':[0,3,6,7]}
+const colours=['#ff856d','#ffdc56','#80e4ad','#7fcaff','#c0a3ff'], shades=['Coral','Yellow','Green','Blue','Violet'], cats=['Artist','Year ±3','Century','Song title']
+let db,lists=Object.entries(mixes)
+const states=[{page:'Menu',cat:0,col:1,track:0,round:1,left:30,list:0,filter:0,q:'',title:'Friday night',added:[],logged:true}]
+const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const btn=(a,t,c='action')=>`<button class="${c}" data-a="${a}">${t}</button>`
+const cover=k=>art([2,1,0,1,2,0,2,1][k],['#ff7848','#753add','#f2d14c','#fef1d4','#164833','#fff','#103480','#cef991'][k],['#312668','#ffc4ec','#282632','#237567','#dbed95','#653fd0','#ff8761','#a03542'][k])
+const row=(k,t,sub,end='')=>`<div class="cover">${cover(k)}</div><div><b>${safe(t)}</b><p>${safe(sub)}</p></div><strong>${end}</strong>`
+function results(s){
+ const groups=new Map()
+ songs.forEach(([title,artist,,album],k)=>{
+ const key=[title,album,artist][s.filter]
+ if(key)groups.set(key,[...groups.get(key)||[],k])
+ })
+ if(s.filter===3)Object.entries(mixes).forEach(([n,v])=>groups.set(n,v))
+ return [...groups].filter(([n])=>n.toLowerCase().includes(s.q.toLowerCase())).map(([n,ids])=>{
+ const done=ids.every(k=>s.added.includes(k))
+ return btn('add:'+ids,row(ids[0],n,s.filter<2?songs[ids[0]][1]:ids.length+' tracks',done?'✓':'+'),'row item')
+ }).join('')||'<p>No results. Try a different search.</p>'
+}
+function menu(i){
+ const modes=Object.keys(icons),dest=['Scan','Build','Bingo']
+ return '<small>Welcome back, Alex</small><h1>Let’s play.</h1>'+btn('Bingo',orbit(i)+'<div class="row">Bingo mode<span class="round">↗</span></div>','box menu bingo')+'<div class="tiles">'+modes.slice(0,2).map((k,j)=>btn(dest[j],icon(k)+k,'box menu')).join('')+'</div>'
+}
+function wheel(s){
+ const ring=(r,labels,fill,idx)=>labels.map((n,k)=>{
+ const a=180/labels.length,x=r*Math.sin(a*Math.PI/180),y=r*Math.cos(a*Math.PI/180)
+ return `<g transform="rotate(${(k-idx)*2*a} 100 100)"><path d="M100 100L${100-x} ${100-y}A${r} ${r} 0 0 1 ${100+x} ${100-y}Z" fill="${fill[k]}" stroke="#171421"/><text x="100" y="${116-r}" text-anchor="middle" font-weight="bold" font-size="9" fill="#14121c">${n}</text></g>`}).join('')
+ return '<div class="disc">'+svg('<g class="spinning" style="transform-origin:center">'+ring(99,shades,colours,s.col)+'</g><g class="spinning" style="transform-origin:center;animation-duration:2.3s">'+ring(70,cats,['#fff','#e8e4ef','#fff','#e8e4ef'],s.cat)+'</g><circle cx="100" cy="100" r="20" fill="#171421"/>'+star(100,100,14,'white'),200)+'</div>'
+}
+function content(s,i){
+ const [title,artist,year,album]=songs[s.track], cat=cats[s.cat], list=lists[s.list],answer=[artist,year,year<=2000?'20th century':'21st century',title][s.cat]
+ const round=`<small>Music bingo　/　Round ${String(s.round).padStart(2,'0')}</small>`
+ switch(s.page){
+ case 'Menu':return menu(i)
+ case 'Connect':case 'Account':return '<small>Music provider</small>'+hero(i)+(s.logged?'<h1>Hi, Alex.</h1><div class="row box" style="background:var(--second)"><div><b>Alex Martin</b><p>Spotify Premium</p></div><b>✓</b></div><div class="grow"></div>'+btn('Menu','Continue →')+btn('Connect','Log out','plain'):'<h1>Pick your<br>provider.</h1><p>Connect an account to play music.</p><div class="grow"></div>'+btn('Account','Log in with Spotify')+'<p style="text-align:center;margin-top:3cqw">Spotify Premium required</p>')
+ case 'Scan':return '<small>QR scanner</small><h1>Scan a track</h1><p>Fit the code inside the frame.</p><div class="cam">'+svg('<rect width="100" height="100" fill="white"/>'+rep(441,k=>((k*13+k*k*7)%23<12?'<rect x="'+(8+4*(k%21))+'" y="'+(8+4*Math.floor(k/21))+'" width="4" height="4"/>':''))+[[8,8],[64,8],[8,64]].map(([x,y])=>`<g transform="translate(${x} ${y})"><rect width="28" height="28"/><rect x="4" y="4" width="20" height="20" fill="white"/><rect x="8" y="8" width="12" height="12"/></g>`).join(''))+'</div>'+btn('resolve','Simulate scan →')
+ case 'Player':return '<small>Now playing　/　Spotify</small><div class="album">'+cover(s.track)+'</div><h2>'+title+'</h2><p>'+artist+' · '+album+'</p><progress style="width:100%;margin:5cqw 0" max="243" value="'+s.elapsed+'"></progress><div class="row"><small class="elapsed"></small><small>4:03</small></div><div class="grow"></div>'+btn('toggle',s.running?'Ⅱ　Pause':'▶　Play')+btn('Scan','Scan another','plain')
+ case 'Build':return `<small>Local library</small><h1>Build a playlist</h1><div class="stack"><label>Playlist name<input maxlength="60" data-input="title" value="${safe(s.title)}"></label><input aria-label="Search" data-input="q" placeholder="Search Spotify" value="${safe(s.q)}"><div class="filters">${['Songs','Albums','Artists','Playlists'].map((n,j)=>btn('filter:'+j,n,j===s.filter?'active':'')).join('')}</div><div class="results" style="max-height:62cqw;overflow:auto">${results(s)}</div></div><div class="grow"></div><p role="status">${s.error||''}</p>${btn('save','Save playlist · '+s.added.length)}`
+ case 'Bingo':return '<small>Music bingo</small><h1>Pick a playlist</h1><p>30 seconds per song. Guess before the answer appears.</p><div class="stack" style="margin:7cqw 0">'+lists.map(([n,v],j)=>btn('list:'+j,row(v[0],n,v.length+' tracks',s.list===j?'✓':'○'),'row item '+(s.list===j?'chosen':''))).join('')+'</div><div class="grow"></div>'+btn('start','Spin the wheel →')
+ case 'Spin':return round+'<h1>Colour &amp;<br>category</h1><div class="grow"></div>'+wheel(s)+'<p style="text-align:center"><b class="outcome">'+shades[s.col]+' · '+cat+'</b></p><div class="grow"></div>'+btn('Guess','Play round →')
+ case 'Guess':case 'Reveal':{
+ const show=s.page==='Reveal'
+ return round+`<div class="stage" style="--colour:${colours[s.col]}"><small>${shades[s.col]}　/　${cat}</small>${show?'<div class="album">'+cover(s.track)+'</div><h1>'+answer+'</h1><p>'+title+' · '+artist+'<br>'+year+(s.cat===1?' · Accept '+(year-3)+'–'+(year+3):'')+'</p>':'<h1>'+['Who sings it?','Which year?','Which century?','Name the song'][s.cat]+'</h1><div class="clock"><div><span>'+s.left+'</span><small>Seconds</small></div></div><b>'+(s.running?'▂ ▅ ▇ ▃ ▆ ▂　Listening':'Ⅱ　Paused')+'</b>'}</div><div class="grow"></div>`+(show?btn('next',s.queue?.length===0?'Finish game':'Next round →')+btn('Menu','End game','plain'):btn('Reveal','Reveal answer')+btn('toggle',s.running?'Ⅱ　Pause':'▶　Resume','plain'))
+ }
+ case 'Done':return hero(i)+'<h1>That’s a wrap!</h1><p>'+s.round+(s.round===1?' round':' rounds')+' played.</p>'+(s.round<list[1].length?'<p>Remaining tracks would repeat the last artist.</p>':'')+'<div class="grow"></div>'+btn('start','Play again')+btn('Menu','Main menu','plain')
+ }}
+function draw(i){
+ const s=states[i], home=s.page==='Menu', back=({Player:'Scan',Spin:'Bingo',Guess:'Bingo',Reveal:'Bingo'})[s.page]||'Menu'
+ const brand='<div class="brand">'+logo+'Music Party</div>'
+ const head=home||!s.logged?brand:btn(back,'←','').replace('<button','<button aria-label="Back"')+brand
+ const foot=home?'<div class="grow"></div><footer><span><i></i> Spotify</span>'+btn('Account','Alex Martin ↗','')+'</footer>':''
+ const el=$('#p'+i)
+ el.innerHTML='<header>'+head+(home?btn('Account','AM',''):'')+'</header>'+content(s,i)+foot
+ tick(i)
+}
+function tick(i){
+ const s=states[i],el=$('#p'+i)
+ if(s.page==='Guess'){
+ const n=s.running?Math.max(0,Math.ceil((s.end-Date.now())/1000)):s.left
+ if(n<=0)return go(i,'Reveal')
+ const clock=el.querySelector('.clock')
+ clock.style.setProperty('--pct',n/30*100+'%')
+ clock.querySelector('span').textContent=n
+ }else if(s.page==='Player'){
+ const n=s.running?Math.min(243,Math.floor((Date.now()-s.zero)/1000)):s.elapsed
+ el.querySelector('progress').value=n
+ el.querySelector('.elapsed').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+ if(s.running&&n===243){s.running=false;s.elapsed=n;draw(i)}
+ }}
+function go(i,page){
+ const s=states[i]
+ s.page=page;s.logged=page!=='Connect';s.running=['Guess','Player'].includes(page)
+ if(page==='Guess'){s.left=30;s.end=Date.now()+30000}
+ if(page==='Player'){s.elapsed=0;s.zero=Date.now();s.track=0}
+ draw(i)
+}
+const random=n=>Math.floor(Math.random()*n)
+function shuffle(ids){
+ const buckets={}
+ for(const id of ids)(buckets[songs[id][1]]??=[]).push(id)
+ const out=[]
+ let prev
+ while(true){
+ const options=Object.keys(buckets).filter(k=>k!==prev&&buckets[k].length)
+ if(!options.length)return out
+ const max=Math.max(...options.map(k=>buckets[k].length)),ties=options.filter(k=>buckets[k].length===max)
+ prev=ties[random(ties.length)]
+ const pool=buckets[prev]
+ out.push(pool.splice(random(pool.length),1)[0])
+ }}
+function act(i,a){
+ const s=states[i], [cmd,v]=a.split(':')
+ s.error=''
+ switch(cmd){
+ case 'resolve':return go(i,'Player')
+ case 'filter':s.filter=+v;s.q='';break
+ case 'list':s.list=+v;break
+ case 'add':{
+ const ids=v.split(',').map(Number)
+ s.added=ids.every(k=>s.added.includes(k))?s.added.filter(k=>!ids.includes(k)):[...new Set([...s.added,...ids])]
+ const el=$('#p'+i+' .results'),pos=el.scrollTop
+ draw(i);$('#p'+i+' .results').scrollTop=pos;return}
+ case 'save':{
+ const n=s.title.trim()
+ if(!n||!s.added.length){s.error='Enter a name and add at least one track.';break}
+ if(lists.some(([name])=>name.toLowerCase()===n.toLowerCase())){s.error='Choose a new playlist name.';break}
+ const entry=[n,s.added]
+ s.list=lists.push(entry)-1
+ if(db)db.transaction('lists','readwrite').objectStore('lists').put(entry,n)
+ else temporary()
+ s.title='';s.added=[];s.q=''
+ states.forEach((other,k)=>{if(other.page==='Bingo')draw(k)})
+ return go(i,'Bingo')}
+ case 'start':s.queue=shuffle(lists[s.list][1]);s.round=0
+ case 'next':
+ if(!s.queue)s.queue=shuffle(lists[s.list][1].filter(k=>songs[k][1]!==songs[s.track][1]))
+ if(!s.queue.length)return go(i,'Done')
+ s.track=s.queue.shift();s.round++
+ s.col=s.round===1?random(5):(s.col+1+random(4))%5;s.cat=s.round===1?random(4):(s.cat+1+random(3))%4
+ return go(i,'Spin')
+ case 'toggle':
+ if(s.page==='Guess'){
+ if(s.running){s.remaining=s.end-Date.now();s.left=Math.ceil(s.remaining/1000)}
+ else s.end=Date.now()+s.remaining
+ }else if(s.running)s.elapsed=Math.floor((Date.now()-s.zero)/1000)
+ else s.zero=Date.now()-(s.elapsed%243)*1000
+ s.running=!s.running;break
+ default:return go(i,cmd)
+ }
+ draw(i)
+}
+$('nav').innerHTML=screens.map(n=>btn(n,n,n==='Menu'?'on':'')).join('')
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return
+ const a=b.dataset.a
+ document.querySelectorAll('nav button').forEach(t=>t.classList.toggle('on',b===t))
+ if(b.closest('nav'))return states.forEach((s,i)=>go(i,a))
+ const i=+b.closest('article').dataset.i
+ act(i,a)
+})
+document.addEventListener('input',e=>{
+ const i=+e.target.closest('article').dataset.i,key=e.target.dataset.input
+ states[i][key]=e.target.value
+ if(key==='q')$('#p'+i+' .results').innerHTML=results(states[i])
+})
+states.forEach((_,i)=>draw(i))
+setInterval(()=>states.forEach((_,i)=>tick(i)),200)
+function temporary(){
+ $('.note').textContent='Sample accounts, scans and silent playback. Storage unavailable. Changes last only until reload.'
+}
+try{
+ const req=indexedDB.open('MusicPartyAfterHoursDemo',1)
+ req.onerror=temporary
+ req.onupgradeneeded=()=>req.result.createObjectStore('lists')
+ req.onsuccess=()=>{
+ db=req.result;db.onerror=temporary
+ db.transaction('lists').objectStore('lists').getAll().onsuccess=e=>{
+ lists.push(...e.target.result)
+ states.forEach((s,i)=>{if(s.page==='Bingo')draw(i)})
+ }}
+}catch{temporary()}
+</script></html>
