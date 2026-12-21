@@ -34,6 +34,12 @@ a loopback IP literal for local HTTP redirects.
 6. In **Bingo mode**, select a saved playlist. The app checks availability before the first spin. Press
    **Play round** after each spin. The host judges answers verbally. The countdown follows Spotify playback.
 
+In the player or during a Bingo guess, tap the current device to choose another Spotify Connect output.
+Use **Refresh devices** after opening Spotify on another device. Choose **This device** to return playback
+to the browser. The selection carries over to the next track and Bingo round until you log out or reload.
+Existing sessions may need to reconnect to grant access to playback state. During guessing, the Music Party
+screen hides song details, but a connected speaker or display may show them.
+
 On a static host, serve the app's `index.html` for direct requests under `/play/`. The GitHub Pages workflow
 includes a `404.html` copy of the app shell for these links.
 
@@ -42,8 +48,8 @@ includes a `404.html` copy of the app shell for these links.
 Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 - Web tests:
-    - Wasm target: `./gradlew :shared:wasmJsTest`
-    - JS target: `./gradlew :shared:jsTest`
+    - Wasm target: `./gradlew :shared:wasmJsTest :webApp:wasmJsTest`
+    - JS target: `./gradlew :shared:jsTest :webApp:jsTest`
     - Browser service unit tests with Node.js: `node --test webApp/src/webTest/js/*.cjs`
 
 ---

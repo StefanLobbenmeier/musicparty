@@ -104,6 +104,7 @@ internal fun ColumnScope.Player(provider: MusicProvider, services: PartyServices
         Label(if (duration > 0) time(duration) else "–:––")
     }
     Gap()
+    DeviceSwitcher(provider)
     Controls(provider, id, status)
     Action("Scan another", plain = true, click = scan)
 }

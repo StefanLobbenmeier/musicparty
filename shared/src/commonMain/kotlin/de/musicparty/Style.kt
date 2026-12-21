@@ -168,7 +168,7 @@ internal suspend fun <T> attempt(failed: (String) -> Unit, block: suspend () -> 
     null
 }
 
-internal enum class Mark { Back, Forward, Open, Check, Empty, Plus, Minus, Play, Pause, Disc, Levels }
+internal enum class Mark { Back, Forward, Open, Check, Empty, Plus, Minus, Play, Pause, Disc, Levels, Speaker, Phone, Computer, Up, Close }
 
 @Composable
 internal fun Glyph(mark: Mark, tint: Color = LocalContentColor.current, side: Dp = 20.dp) {
@@ -188,6 +188,26 @@ internal fun Glyph(mark: Mark, tint: Color = LocalContentColor.current, side: Dp
                         line(14,5,21,12)
                         line(14,19,21,12)
                     }
+                }
+                Mark.Up -> {
+                    line(6,15,12,9)
+                    line(12,9,18,15)
+                }
+                Mark.Close -> {
+                    line(5,5,19,19)
+                    line(5,19,19,5)
+                }
+                Mark.Speaker, Mark.Phone -> {
+                    drawRoundRect(tint, Offset(5f,2f), Size(14f,20f), CornerRadius(3f), style = Stroke(2f))
+                    if (mark == Mark.Phone) line(11,18,13,18)
+                    else {
+                        drawCircle(tint, 1.4f, Offset(12f,6f))
+                        drawCircle(tint, 4f, Offset(12f,14f), style = Stroke(2f))
+                    }
+                }
+                Mark.Computer -> {
+                    drawRect(tint, Offset(4f,5f), Size(16f,12f), style = Stroke(2f))
+                    line(2,20,22,20)
                 }
                 Mark.Check -> {
                     line(3,13,9,19)
