@@ -36,7 +36,8 @@ internal class SpotifyMusicProvider(
 ) : MusicProvider {
     override val id = "spotify"
     override val name = "Spotify"
-    override val exampleTrackId = "3Fcfwhm8oRrBvBZ8KGhtea"
+    private val mutablePosition = MutableStateFlow(0)
+    override val position = mutablePosition.asStateFlow()
 
     private val tokenKey = "musicparty.spotify.token@$redirectUri"
     private val loginKey = "musicparty.spotify.login@$redirectUri"
@@ -144,16 +145,21 @@ internal class SpotifyMusicProvider(
 
     override fun signOut() = clearSession()
 
-    override suspend fun randomTrack(excluding: String?): String {
+    suspend fun accessToken(): String {
+        val client = checkNotNull(api)
         try {
-            val tracks = checkNotNull(api).search.searchTrack(SEARCH_TERMS.random(), limit = 10)
-            return tracks.items.filter { it.isPlayable && it.isLocal != true && it.id != excluding }
-                .randomOrNull()?.id ?: error("No playable tracks came back from Spotify. Try again.")
+            return (if (client.token.shouldRefresh()) client.refreshToken() else client.token).accessToken
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error(handleSpotifyError(e, "Could not find a track on Spotify. Try again."))
+            error(handleSpotifyError(e, "Could not refresh Spotify. Try again."))
         }
+    }
+
+    fun expired(token: String): String {
+        val message = "Your Spotify session expired. Connect again."
+        if (api?.token?.accessToken == token) clearSession(message)
+        return message
     }
 
     override suspend fun play(trackId: String) {
@@ -161,6 +167,7 @@ internal class SpotifyMusicProvider(
         val client = api ?: return
         val uri = "spotify:track:$trackId"
         val retryPausedTrack = uri == playbackRequest?.uri && playback.value is PlaybackStatus.Paused
+        if (!retryPausedTrack) mutablePosition.value = 0
         val request = PlaybackRequest(uri)
         playbackRequest = request
         mutablePlayback.value = PlaybackStatus.Starting
@@ -232,6 +239,7 @@ internal class SpotifyMusicProvider(
     }
 
     override fun stop() {
+        mutablePosition.value = 0
         playbackRequest = null
         disconnectPlayer()
         mutablePlayback.value = PlaybackStatus.Idle
@@ -265,8 +273,11 @@ internal class SpotifyMusicProvider(
                     }
                 }
             },
-            onTrack = { uri, title, paused ->
+            onTrack = { uri, title, paused, position ->
                 if (readyDevice === ready && uri == playbackRequest?.uri) {
+                    if (position >= 0 && (!paused || playback.value is PlaybackStatus.Playing)) {
+                        mutablePosition.value = position
+                    }
                     if (!paused) {
                         mutablePlayback.value = PlaybackStatus.Playing(title)
                     } else if (playback.value is PlaybackStatus.Playing) {
@@ -328,11 +339,12 @@ internal class SpotifyMusicProvider(
         val TRACK_ID = Regex("[A-Za-z0-9]{22}")
         val SCOPES = arrayOf(
             SpotifyScope.Streaming,
+            SpotifyScope.PlaylistReadPrivate,
+            SpotifyScope.PlaylistReadCollaborative,
             SpotifyScope.UserModifyPlaybackState,
             SpotifyScope.UserReadPrivate,
             SpotifyScope.UserReadEmail,
         )
-        val SEARCH_TERMS = listOf("love", "night", "dream", "blue", "home", "dance", "light", "summer")
     }
 }
 
@@ -342,7 +354,7 @@ private fun URLSearchParams.value(key: String): String? = get(key.toJsString())?
 private external class MusicPartySpotifyPlayer(
     requestToken: ((String) -> Unit) -> Unit,
     onStatus: (String, String) -> Unit,
-    onTrack: (String, String, Boolean) -> Unit,
+    onTrack: (String, String, Boolean, Int) -> Unit,
 ) {
     fun activate()
     fun pause()

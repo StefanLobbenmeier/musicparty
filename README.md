@@ -22,11 +22,17 @@ a loopback IP literal for local HTTP redirects.
    also register its exact HTTPS root URL, including the trailing slash.
 2. Make sure your Spotify Premium account can access the developer app. Add the account under **User Management**
    if the app requires an allowlist and the account does not own it.
-3. Click **Connect Spotify**. Music Party uses its built-in Client ID and Spotify's authorization code flow with PKCE.
-   The login session stays in the tab.
-4. Choose **Play a random song** or **Play example**. You can also open a playback URL directly, for example
-   [the example track](http://127.0.0.1:8080/play/spotify/3Fcfwhm8oRrBvBZ8KGhtea). After login, the app returns to
-   the requested track. If the browser blocks autoplay, click **Play**.
+3. Choose **Log in with Spotify** and then **Continue**. Music Party uses PKCE and keeps the login in the tab.
+   Log out from the account screen. Saved playlists stay in IndexedDB for the current browser profile and origin.
+4. Choose **Scan QR code** to open a camera or paste a Spotify track link. The scanner uses the locally bundled
+   jsQR decoder. Camera access requires HTTPS or a loopback origin. You can also open a playback URL directly,
+   for example [a track link](http://127.0.0.1:8080/play/spotify/3Fcfwhm8oRrBvBZ8KGhtea).
+   After login, the app returns to the requested track. If the browser blocks autoplay, press **Play**.
+5. In **Build a playlist**, search Spotify, review tracks and save the selection with a unique name. Spotify
+   may limit playlist contents to lists you own or collaborate on. When artist top tracks are unavailable,
+   Music Party proposes search results credited to the selected artist.
+6. In **Bingo mode**, select a saved playlist. The app checks availability before the first spin. Press
+   **Play round** after each spin. The host judges answers verbally. The countdown follows Spotify playback.
 
 On a static host, serve the app's `index.html` for direct requests under `/play/`. The GitHub Pages workflow
 includes a `404.html` copy of the app shell for these links.
@@ -38,6 +44,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - Web tests:
     - Wasm target: `./gradlew :shared:wasmJsTest`
     - JS target: `./gradlew :shared:jsTest`
+    - Browser service unit tests with Node.js: `node --test webApp/src/webTest/js/*.cjs`
 
 ---
 

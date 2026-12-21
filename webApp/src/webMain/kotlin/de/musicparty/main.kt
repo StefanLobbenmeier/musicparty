@@ -34,7 +34,7 @@ fun main() {
     ComposeViewport {
         val scope = rememberCoroutineScope()
         val spotify = remember { SpotifyMusicProvider(appUrl.href, scope) }
-        val providers = remember { listOf(spotify) }
+        val services = remember { BrowserServices(spotify) }
         var route by remember { mutableStateOf(currentRoute()) }
 
         DisposableEffect(Unit) {
@@ -63,7 +63,7 @@ fun main() {
             }
         }
 
-        App(providers, route) { destination ->
+        App(spotify, services, route) { destination ->
             val path = basePath + destination.path
             if (location.pathname != path || location.search.isNotEmpty() || location.hash.isNotEmpty()) {
                 history.pushState(null, "", appUrl.origin + path)
