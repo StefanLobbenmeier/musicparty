@@ -14,6 +14,11 @@ import js.string.JsStrings.toKotlinString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -33,7 +38,14 @@ import kotlin.js.toJsString
 internal class SpotifyMusicProvider(
     private val redirectUri: String,
     private val scope: CoroutineScope,
-) : MusicProvider {
+) : MusicProvider, PlaybackDevices {
+    private val selected = MutableStateFlow(browser)
+    override val output = selected.asStateFlow()
+    private val commands = Mutex()
+    private var monitor: Job? = null
+    private var browserId: String? = null
+    private val remoteId get() = selected.value.takeUnless { it == browser }?.id
+
     override val id = "spotify"
     override val name = "Spotify"
     private val mutablePosition = MutableStateFlow(0)
@@ -52,7 +64,6 @@ internal class SpotifyMusicProvider(
     private var readyDevice: CompletableDeferred<String>? = null
     private var playbackRequest: PlaybackRequest? = null
 
-    private class PlaybackRequest(val uri: String)
 
     override fun acceptsTrackId(trackId: String): Boolean = TRACK_ID.matches(trackId)
 
@@ -132,6 +143,10 @@ internal class SpotifyMusicProvider(
 
         try {
             val token = Json.decodeFromString(Token.serializer(), storedToken)
+            if (token.scopes?.contains(SpotifyScope.UserReadPlaybackState) == false) {
+                clearSession("Connect again to enable playback device selection.")
+                return
+            }
             api = spotifyClientPkceApi(clientId, redirectUri, token) {
                 onTokenRefresh = { if (api === it) storeToken(it.token) }
             }.build()
@@ -162,17 +177,120 @@ internal class SpotifyMusicProvider(
         return message
     }
 
+    override suspend fun availableDevices(): List<PlaybackDevice> {
+        val client = checkNotNull(api)
+        try {
+            return playbackDevices(client.player.getDevices(), browserId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error(handleSpotifyError(e, "Could not load playback devices. Try again."))
+        }
+    }
+
+    override suspend fun switchTo(device: PlaybackDevice) {
+        val client = checkNotNull(api)
+        val request = playbackRequest ?: return
+        if (device == browser) player?.activate()
+        // Finish a sent transfer even if the sheet closes. Stop must target the resulting device.
+        withContext(NonCancellable) {
+            commands.withLock {
+                if (playbackRequest !== request || selected.value == device) return@withLock
+                val playing = playback.value is PlaybackStatus.Playing
+                val paused = playback.value is PlaybackStatus.Paused
+                if (playback.value is PlaybackStatus.Failed || playback.value == PlaybackStatus.AutoplayBlocked) {
+                    // There is no confirmed playback to transfer. Route the next Play to this output.
+                    monitor?.cancel()
+                    selected.value = device
+                    return@withLock
+                }
+                check(playing || paused) { "Wait for playback to start, then try again." }
+                val target = if (device == browser) {
+                    val ready = readyDevice ?: connectPlayer(client)
+                    withTimeoutOrNull(12_000) { ready.await() } ?: error("Browser player unavailable. Try again.")
+                } else device.id
+                if (playbackRequest !== request) return@withLock
+                try {
+                    client.player.transferPlayback(target, play = playing)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error(handleSpotifyError(e, "Could not switch devices. Refresh and try again."))
+                }
+                request.remoteTarget = device.takeUnless { it == browser }?.id
+                if (api !== client) return@withLock
+                selected.value = device
+                monitor?.cancel()
+                if (playbackRequest === request) {
+                    mutablePlayback.value = if (playing) PlaybackStatus.Playing("") else PlaybackStatus.Paused("")
+                    if (device != browser) watchRemote(client, request, target)
+                }
+            }
+        }
+    }
+
+    // The Web Playback SDK reports only this browser. Reconcile the remote clock with
+    // Spotify Connect, interpolating briefly between samples while playback is confirmed.
+    private fun watchRemote(client: SpotifyClientApi, request: PlaybackRequest, target: String) {
+        monitor?.cancel()
+        monitor = scope.launch {
+            var missed = 0
+            try {
+                while (playbackRequest === request && remoteId == target) {
+                    val state = client.player.getCurrentContext()
+                    currentCoroutineContext().ensureActive()
+                    val track = state?.item?.asTrack
+                    if (track == null || !request.matches(state.device.id, track.id, track.linkedTrack?.id)) {
+                        // Spotify can return the previous device briefly after a transfer.
+                        if (++missed >= 5) {
+                            if (state != null) request.remoteTarget = null
+                            mutablePlayback.value = PlaybackStatus.Failed("Playback changed or the device went offline.")
+                            return@launch
+                        }
+                        delay(600)
+                        continue
+                    }
+                    missed = 0
+                    val position = state.progressMs ?: mutablePosition.value
+                    mutablePosition.value = position
+                    mutablePlayback.value = if (state.isPlaying) PlaybackStatus.Playing(track.name)
+                        else PlaybackStatus.Paused(track.name)
+                    repeat(8) { tick ->
+                        delay(250)
+                        if (state.isPlaying) mutablePosition.value = minOf(track.durationMs, position + (tick + 1) * 250)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (playbackRequest === request) {
+                    mutablePlayback.value = PlaybackStatus.Failed(handleSpotifyError(e, "Could not reach the playback device."))
+                }
+            }
+        }
+    }
+
     override suspend fun play(trackId: String) {
         require(acceptsTrackId(trackId))
         val client = api ?: return
         val uri = "spotify:track:$trackId"
         val retryPausedTrack = uri == playbackRequest?.uri && playback.value is PlaybackStatus.Paused
         if (!retryPausedTrack) mutablePosition.value = 0
+        monitor?.cancel()
         val request = PlaybackRequest(uri)
         playbackRequest = request
         mutablePlayback.value = PlaybackStatus.Starting
         try {
-            if (retryPausedTrack) {
+            val target = remoteId
+            if (target != null) {
+                commands.withLock {
+                    if (playbackRequest !== request) return
+                    if (retryPausedTrack) client.player.resume(deviceId = target)
+                    else client.player.startPlayback(playableUrisToPlay = listOf(PlayableUri(uri)), deviceId = target)
+                    request.remoteTarget = target
+                    if (playbackRequest === request) watchRemote(client, request, target)
+                }
+            } else if (retryPausedTrack) {
                 player?.resume()
             } else {
                 startPlayback(client, request)
@@ -227,18 +345,60 @@ internal class SpotifyMusicProvider(
 
     override fun preparePlayback() {
         val client = api ?: return
-        if (readyDevice == null) connectPlayer(client)
+        if (remoteId == null && readyDevice == null) connectPlayer(client)
     }
 
     override fun activatePlayback() {
-        player?.activate()
+        if (remoteId == null) player?.activate()
     }
 
     override fun pause() {
-        player?.pause()
+        val target = remoteId
+        if (target == null) {
+            player?.pause()
+            return
+        }
+        val client = api ?: return
+        val request = playbackRequest ?: return
+        scope.launch {
+            commands.withLock {
+                if (playbackRequest !== request || remoteId != target) return@withLock
+                try {
+                    client.player.pause(target)
+                    if (playbackRequest === request) {
+                        mutablePlayback.value = PlaybackStatus.Paused("")
+                        watchRemote(client, request, target)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (playbackRequest === request) {
+                        mutablePlayback.value = PlaybackStatus.Failed(handleSpotifyError(e, "Could not pause playback."))
+                    }
+                }
+            }
+        }
     }
 
     override fun stop() {
+        val client = api
+        val request = playbackRequest
+        if (request != null && client != null) {
+            scope.launch {
+                commands.withLock {
+                    val target = request.remoteTarget ?: return@withLock
+                    try {
+                        client.player.pause(target)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The target may have disappeared while leaving playback.
+                        if (remoteId == target) selected.value = browser
+                    }
+                }
+            }
+        }
+        monitor?.cancel()
         mutablePosition.value = 0
         playbackRequest = null
         disconnectPlayer()
@@ -266,15 +426,18 @@ internal class SpotifyMusicProvider(
             onStatus = { event, detail ->
                 if (readyDevice === ready) {
                     when (event) {
-                        "ready" -> ready.complete(detail)
-                        "autoplay_failed" -> mutablePlayback.value = PlaybackStatus.AutoplayBlocked
+                        "ready" -> {
+                            browserId = detail
+                            ready.complete(detail)
+                        }
                         "player_unavailable" -> playerFailed(ready, detail)
-                        "playback_error" -> mutablePlayback.value = PlaybackStatus.Failed(detail)
+                        "autoplay_failed" -> if (remoteId == null) mutablePlayback.value = PlaybackStatus.AutoplayBlocked
+                        "playback_error" -> if (remoteId == null) mutablePlayback.value = PlaybackStatus.Failed(detail)
                     }
                 }
             },
             onTrack = { uri, title, paused, position ->
-                if (readyDevice === ready && uri == playbackRequest?.uri) {
+                if (remoteId == null && readyDevice === ready && uri == playbackRequest?.uri) {
                     if (position >= 0 && (!paused || playback.value is PlaybackStatus.Playing)) {
                         mutablePosition.value = position
                     }
@@ -291,12 +454,13 @@ internal class SpotifyMusicProvider(
 
     private fun playerFailed(ready: CompletableDeferred<String>, message: String) {
         disconnectPlayer()
-        mutablePlayback.value = PlaybackStatus.Failed(message)
+        if (remoteId == null) mutablePlayback.value = PlaybackStatus.Failed(message)
         ready.completeExceptionally(IllegalStateException(message))
     }
 
     private fun disconnectPlayer() {
         val previous = player
+        browserId = null
         readyDevice = null
         player = null
         previous?.disconnect()
@@ -312,6 +476,7 @@ internal class SpotifyMusicProvider(
 
     private fun clearSession(message: String? = null) {
         stop()
+        selected.value = browser
         api = null
         sessionStorage.removeItem(tokenKey)
         sessionStorage.removeItem(loginKey)
@@ -342,6 +507,7 @@ internal class SpotifyMusicProvider(
             SpotifyScope.PlaylistReadPrivate,
             SpotifyScope.PlaylistReadCollaborative,
             SpotifyScope.UserModifyPlaybackState,
+            SpotifyScope.UserReadPlaybackState,
             SpotifyScope.UserReadPrivate,
             SpotifyScope.UserReadEmail,
         )

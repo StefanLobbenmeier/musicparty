@@ -24,6 +24,7 @@ kotlin {
 
             implementation(libs.compose.ui)
         }
+        commonTest.dependencies { implementation(libs.kotlin.test) }
         webMain.dependencies {
             implementation(libs.spotify.api)
             npm("jsqr", "1.4.0")

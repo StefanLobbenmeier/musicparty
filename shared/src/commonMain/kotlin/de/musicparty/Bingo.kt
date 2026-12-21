@@ -185,6 +185,7 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
     }
     Gap()
     if (guessing) {
+        DeviceSwitcher(provider)
         Action("Reveal answer", click = ::reveal)
         Controls(provider, song.id, status, guessing = true)
     } else {

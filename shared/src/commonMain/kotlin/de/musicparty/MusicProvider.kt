@@ -33,3 +33,13 @@ sealed interface PlaybackStatus {
     data object AutoplayBlocked : PlaybackStatus
     data class Failed(val message: String) : PlaybackStatus
 }
+
+/** Optional capability for providers that can route playback to another device. */
+interface PlaybackDevices {
+    val output: StateFlow<PlaybackDevice>
+    suspend fun availableDevices(): List<PlaybackDevice>
+    suspend fun switchTo(device: PlaybackDevice)
+}
+
+data class PlaybackDevice(val id: String, val name: String, val kind: DeviceKind)
+enum class DeviceKind { Speaker, Phone, Computer }
