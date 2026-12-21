@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Party · Playback devices</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:760px;margin:auto}
+article{container-type:inline-size;background:radial-gradient(ellipse at 82% 4%,#392964,transparent 52%),#0e1020;color:#f7f7ff;--lav:#b4a1ff;--line:#ffffff20;border-radius:26px;overflow:hidden;position:relative;font:16px Arial,sans-serif}
+.player{padding:6cqw}
+header,.row,button,.badge{display:flex;align-items:center;gap:2.5cqw}
+header{font-weight:bold;font-size:5.7cqw;letter-spacing:-.25cqw;margin-bottom:6cqw}
+.badge{justify-content:center;width:11cqw;height:11cqw;border-radius:50%;border:1px solid var(--line);background:#22283d;font-size:4cqw;letter-spacing:0}
+.badge:last-child{margin-left:auto}
+svg{display:block;width:6cqw;height:6cqw;flex:none}
+.logo{color:var(--lav);width:7cqw;height:7cqw}
+small{display:block;font:bold 3.2cqw monospace;letter-spacing:.28cqw;text-transform:uppercase;color:var(--lav)}
+.art{width:67cqw;height:67cqw;margin:6cqw auto;border-radius:5cqw;box-shadow:0 2cqw 6cqw #08091966}
+h2{font-size:7cqw;letter-spacing:-.28cqw;margin:0 0 1.4cqw}
+p{margin:0;color:#c9c9dd;font-size:4.4cqw}
+.track{background:#3a3754;border-radius:2cqw;margin:5cqw 0 2cqw;height:1.2cqw}
+.track:before{content:'';display:block;width:38%;height:100%;border-radius:inherit;background:var(--lav)}
+.row{justify-content:space-between}
+button,.scan{font: bold 4.5cqw Arial,sans-serif;color:inherit;background:none;border:0;border-radius:5cqw;width:100%;justify-content:center;min-height:14cqw;cursor:pointer}
+button:hover{background:#ffffff0d}
+button:focus-visible{outline:2px solid white;outline-offset:-3px}
+.output{margin:6cqw 0 2.8cqw;background:#22283d;border:1px solid var(--line);padding:0 4cqw;font-size:4.1cqw}
+.output svg,.selected{color:var(--lav)}
+.output svg:last-child{margin-left:auto;width:5cqw}
+button.pause,button.pause:hover{background:var(--lav);color:#0e1020}
+.pause svg{width:4.5cqw}
+.scan{display:grid;place-items:center;cursor:default;margin-top:1cqw}
+.overlay{position:absolute;inset:0;background:#06061599;display:flex;align-items:end}
+[hidden]{display:none}
+section{width:100%;background:#191c30;border-radius:8cqw 8cqw 0 0;padding:5cqw 5cqw 7cqw;border-top:1px solid #ffffff24;box-shadow:0 -4cqw 12cqw #08081866}
+section .row{margin:0 1cqw 4cqw}
+section h2{font-size:6.4cqw;margin:0}
+button.close{width:10cqw;min-height:10cqw;background:#ffffff0c}
+.choice{padding:3cqw;gap:4cqw;justify-content:start;text-align:left;min-height:18cqw;border:1px solid transparent}
+.choice svg{width:7cqw;height:7cqw}
+.choice svg:last-child{margin-left:auto}
+.selected,.selected:hover{background:#b4a1ff17;border-color:#b4a1ff55}
+em{display:block;font:normal 3.7cqw Arial;margin-top:1cqw}
+section small{margin:6cqw 0 2cqw 3cqw;color:#c9c9dd}
+@media(max-width:590px){main{grid-template-columns:1fr;max-width:385px}}
+nav{display:flex;gap:4px;padding:4px;background:#22283d;border-radius:20px;margin:0 auto 14px;max-width:320px}
+nav button{font-size:14px;min-height:34px;color:#c9c9dd;border-radius:18px}
+nav button[aria-pressed=true]{background:#b4a1ff;color:#0e1020}
+.stage{text-align:center;background:radial-gradient(#2c2b46,#1f203833);border:1px solid var(--line);border-radius:5cqw;color:#80e4ad;padding:5cqw;margin-top:5cqw}
+.stage small,.stage .logo{color:inherit}
+.stage h2{margin:3cqw 0 4cqw;font-size:8cqw}
+.clock{margin:auto;width:56cqw;aspect-ratio:1;border-radius:50%;background:conic-gradient(currentColor 60%,#80e4ad24 0);padding:2.6cqw}
+.clock div{display:grid;place-content:center;background:#16162b;border-radius:50%;aspect-ratio:1;font:bold 24cqw/1 Arial;letter-spacing:-1.3cqw}
+.clock small{margin-top:1cqw}
+.status{display:flex;align-items:center;justify-content:center;gap:2cqw;margin-top:4cqw;font:bold 4.4cqw Arial}
+.status svg{width:5cqw;height:5cqw}
+.reveal{background:var(--lav);color:#0e1020;margin:0 0 1cqw;cursor:default}
+.guess button.pause{background:transparent;color:inherit}
+</style>
+<nav aria-label="Mockup screen"><button aria-pressed="true">Bingo · Guessing</button><button aria-pressed="false">Player</button></nav>
+<main></main>
+<script>
+const icons={
+ back:'M20 12H4m7-7-7 7 7 7',
+ logo:'M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4',
+ speaker:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2 M12 6v.3 M12 10a4 4 0 1 0 .01 0',
+ laptop:'M4 16V5h16v11M2 19h20',
+ phone:'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2 M11 18h2',
+ up:'M6 15l6-6 6 6', close:'M6 6l12 12M6 18 18 6',check:'M4 12l5 5L20 6',
+ pause:'M8 5v14m8-14v14',play:'M6 4v16l13-8Z'
+}
+const icon=k=>`<svg aria-hidden="true" class="${k}" viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="${k==='pause'?5:k==='logo'?3.4:1.8}" stroke-linecap="${k==='pause'?'square':'round'}" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`
+const devices=[['speaker','Living room'],['phone','This device'],['laptop','MacBook Pro'],['speaker','Kitchen']]
+function cover(i){
+ return `<svg class="art" role="img" aria-label="Illustrated sunset over mountains" viewBox="0 0 300 300">
+ <defs>
+ <linearGradient id="sky${i}" x2="0" y2="1"><stop stop-color="#382994"/><stop offset=".36" stop-color="#cb5694"/><stop offset=".65" stop-color="#ff9968"/></linearGradient>
+ <filter id="grain${i}"><feTurbulence baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <path fill="url(#sky${i})" d="M0 0h300v300H0z"/>
+ <circle cx="181" cy="142" r="67" fill="#ffdb99"/>
+ <path fill="#d55a80" d="M0 120l39 10 41 22 21-4 64 28 43-20 27-4 65-32v180H0"/>
+ <path fill="#923c83" d="M0 114l35 9 23 19 24 6 14 12 86 30 55-16 63-28v154H0"/>
+ <path fill="#502675" d="M300 115l-36 17-11 13-27 8-11 10-19 6-16 12-81 19L0 160v140h300"/>
+ <path fill="#271850" d="M0 141l46 17 20 17 42 13 32 19 68 10 92-41v124H0"/>
+ <path fill="#130f35" d="M300 158l-40 25-32 6-46 28-84 19L0 200v100h300"/>
+ <path filter="url(#grain${i})" opacity=".22" d="M0 0h300v300H0z"/>
+ <text x="24" y="52" font-family="Arial" font-size="35" font-weight="900" letter-spacing="-2" fill="#fff3df">M83</text>
+ </svg>`
+}
+const tabs=document.querySelectorAll('nav button')
+tabs.forEach((tab,index)=>tab.onclick=()=>render(index===0))
+function render(guessing){
+ tabs.forEach((tab,index)=>tab.setAttribute('aria-pressed',guessing===(index===0)))
+ document.querySelector('main').replaceChildren()
+ for(let i=0;i<2;i++){
+ const content=guessing?`<small>Music bingo　/　Round 03</small>
+ <div class="stage">
+ <small>Green　/　Artist</small>
+ <h2>Who sings it?</h2>
+ <div class="clock"><div>18<small>Seconds</small></div></div>
+ <div class="status">${icon('logo')} Listening</div></div>`:`<small>Now playing　/　Spotify</small>${cover(i)}
+ <h2>Midnight City</h2><p>M83</p>
+ <div class="track"></div><div class="row"><small>1:32</small><small>4:03</small></div>`
+ const app=document.createElement('article')
+ document.querySelector('main').append(app)
+ app.classList.toggle('guess',guessing)
+ app.innerHTML=`<div class="player">
+ <header><span class="badge">${icon('back')}</span>${icon('logo')}Music Party<span class="badge">S</span></header>
+ ${content}
+ <button class="output" aria-haspopup="dialog"></button>
+ ${guessing?'<div class="scan reveal">Reveal answer</div>':''}
+ <button class="pause">${icon('pause')} Pause</button>
+ ${guessing?'':'<div class="scan">Scan another</div>'}</div>
+ <div class="overlay" hidden><section role="dialog" aria-label="Playback device">
+ <div class="row"><h2>Playback device</h2><button class="close" aria-label="Close">${icon('close')}</button></div>
+ <div class="list"></div></section></div>`
+ const find=s=>app.querySelector(s), sheet=find('.overlay'), output=find('.output'), pause=find('.pause')
+ let current=0,playing=true
+ function draw(){
+  const [type,name]=devices[current]
+  output.innerHTML=icon(type)+name+icon('up')
+  output.setAttribute('aria-label','Change playback device, currently '+name)
+  function choice(index){
+   const [key,label]=devices[index], active=index===current
+   return `<button class="choice ${active?'selected':''}" data-index="${index}" aria-pressed="${active}">${icon(key)}<span>${label}${active?'<em>Current device</em>':''}</span>${active?icon('check'):''}</button>`
+  }
+  find('.list').innerHTML=choice(current)+'<small>Available devices</small>'+devices.map((_,j)=>j===current?'':choice(j)).join('')
+ }
+ function show(open,focus=true){
+  sheet.hidden=!open
+  find('.player').inert=open
+  output.setAttribute('aria-expanded',open)
+  if(focus)(open?find('.close'):output).focus({preventScroll:true})
+ }
+ output.onclick=()=>show(true)
+ pause.onclick=()=>{playing=!playing;pause.innerHTML=playing?icon('pause')+' Pause':icon('play')+' Resume'
+  if(guessing)find('.status').innerHTML=playing?icon('logo')+' Listening':icon('pause')+' Paused'
+ }
+ sheet.onclick=e=>{
+  const option=e.target.closest('.choice')
+  if(option){current=Number(option.dataset.index);draw()}
+  if(option||e.target===sheet||e.target.closest('.close'))show(false)
+ }
+ app.onkeydown=e=>{if(e.key==='Escape'&&!sheet.hidden)show(false)}
+ draw()
+ show(i===1,false)
+}
+}
+render(true)
+</script>
+</html>
