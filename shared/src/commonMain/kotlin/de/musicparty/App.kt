@@ -1,236 +1,185 @@
 package de.musicparty
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.ui.NavDisplay
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.text.font.FontWeight.Companion.Bold
+import androidx.compose.ui.unit.*
+
+private enum class Page { Account, Menu, Scan, Build, Bingo, Player, Invalid }
 
 @Composable
-fun App(providers: List<MusicProvider>, route: AppRoute, navigate: (AppRoute) -> Unit) {
-    var selected by remember(providers) { mutableStateOf(providers.first()) }
-    val playRoute = route as? AppRoute.Play
-    val playProvider = providers.providerFor(route)
-    val provider = playProvider ?: selected
+fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navigate: (AppRoute) -> Unit) {
     val connection by provider.connection.collectAsState()
-
-    DisposableEffect(playProvider) {
-        onDispose { playProvider?.stop() }
+    var name by remember { mutableStateOf("Spotify") }
+    var draft by remember { mutableStateOf(services.restoreDraft() ?: Draft()) }
+    var draftWarning by remember { mutableStateOf(false) }
+    var home by remember { mutableStateOf(if (draft == Draft()) Page.Account else Page.Build) }
+    var pendingScan by remember { mutableStateOf<String?>(null) }
+    var scanned by remember { mutableStateOf<Song?>(null) }
+    val page = when {
+        route is AppRoute.Unknown || route is AppRoute.Play &&
+            (route.providerId != provider.id || !provider.acceptsTrackId(route.trackId)) -> Page.Invalid
+        connection != ProviderConnection.Connected -> Page.Account
+        route is AppRoute.Play -> Page.Player
+        else -> home
     }
-    LaunchedEffect(playRoute, playProvider, connection) {
-        if (playRoute != null && playProvider != null && connection == ProviderConnection.Connected) {
-            playProvider.play(playRoute.trackId)
+    fun go(next: Page) {
+        home = next
+        pendingScan = null
+        if (route != AppRoute.Home) navigate(AppRoute.Home)
+    }
+    LaunchedEffect(connection) {
+        if (connection == ProviderConnection.Connected) {
+            name = attempt({}) { services.account() } ?: "Spotify"
         }
     }
-    LaunchedEffect(route, provider, connection) {
-        if (route == AppRoute.Home && connection == ProviderConnection.Connected) {
-            provider.preparePlayback()
-        }
+    LaunchedEffect(page, connection) {
+        if (connection == ProviderConnection.Connected && page != Page.Player) provider.preparePlayback()
     }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize().safeContentPadding()) {
-            // Browser history owns the back stack. NavDisplay renders its current entry.
-            NavDisplay(
-                backStack = listOf(route),
-                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                entryProvider = { entry ->
-                    NavEntry(entry, contentKey = entry.path) { destination ->
-                        val destinationProvider = providers.providerFor(destination)
-                        val activeProvider = destinationProvider ?: selected
-                        RouteScreen(destination, activeProvider, providers, destinationProvider != null, navigate) { choice ->
-                            if (choice != activeProvider) activeProvider.stop()
-                            selected = choice
-                            if (destination != AppRoute.Home && destinationProvider != choice) navigate(AppRoute.Home)
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Navy, onBackground = Ink,
+        surface = Navy, onSurface = Ink, onSurfaceVariant = Mist, onPrimary = Navy)) {
+        Surface(Modifier.fillMaxSize(), color = Navy) {
+            Box(Modifier.drawBehind {
+                drawRect(Brush.radialGradient(listOf(Color(0xFF262249), Navy),
+                    Offset(size.width*.7f, size.height*.22f), size.height*.63f))
+            }.safeContentPadding(), contentAlignment = Alignment.TopCenter) {
+                key(page, route) {
+                    Column(Modifier.widthIn(max = 456.dp).fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        if (page != Page.Bingo) {
+                            val back: (() -> Unit)? = when {
+                                page == Page.Menu || page == Page.Account && route == AppRoute.Home -> null
+                                page == Page.Player -> { { go(Page.Scan) } }
+                                else -> { { go(Page.Menu) } }
+                            }
+                            Header(back, name.takeIf { page == Page.Menu }) { go(Page.Account) }
                         }
-                    }
-                },
-            )
-        }
-    }
-}
-
-private fun List<MusicProvider>.providerFor(route: AppRoute): MusicProvider? {
-    val play = route as? AppRoute.Play ?: return null
-    return firstOrNull { it.id == play.providerId && it.acceptsTrackId(play.trackId) }
-}
-
-@Composable
-private fun RouteScreen(
-    route: AppRoute,
-    provider: MusicProvider,
-    providers: List<MusicProvider>,
-    canPlay: Boolean,
-    navigate: (AppRoute) -> Unit,
-    chooseProvider: (MusicProvider) -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Music Party", style = MaterialTheme.typography.headlineLarge)
-            ProviderMenu(providers, provider, chooseProvider)
-            if (route is AppRoute.Unknown || (route is AppRoute.Play && !canPlay)) {
-                Text("This playback link is invalid or its provider is unavailable.")
-                Button(onClick = { navigate(AppRoute.Home) }) { Text("Home") }
-            } else {
-                val connection by provider.connection.collectAsState()
-                key(provider.id) { ProviderContent(provider, connection, route, navigate) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProviderMenu(providers: List<MusicProvider>, selected: MusicProvider, choose: (MusicProvider) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { expanded = true }) { Text("Provider · ${selected.name}") }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            providers.forEach { provider ->
-                DropdownMenuItem(
-                    text = { Text(provider.name) },
-                    onClick = {
-                        expanded = false
-                        choose(provider)
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProviderContent(
-    provider: MusicProvider,
-    connection: ProviderConnection,
-    route: AppRoute,
-    navigate: (AppRoute) -> Unit,
-) {
-    when (connection) {
-        ProviderConnection.Connecting -> Text("Connecting to ${provider.name}…")
-        is ProviderConnection.SignedOut -> {
-            Login(provider, route, connection.message)
-            if (route is AppRoute.Play) {
-                OutlinedButton(onClick = { navigate(AppRoute.Home) }) { Text("Home") }
-            }
-        }
-        ProviderConnection.Connected -> {
-            val scope = rememberCoroutineScope()
-            val trackId = (route as? AppRoute.Play)?.trackId
-            var choosingSong by remember { mutableStateOf(false) }
-            var error by remember { mutableStateOf<String?>(null) }
-
-            if (trackId != null) {
-                Playback(provider, trackId)
-            } else {
-                Text("${provider.name} connected")
-            }
-
-            Button(enabled = !choosingSong, onClick = {
-                provider.activatePlayback()
-                choosingSong = true
-                error = null
-                scope.launch {
-                    try {
-                        navigate(AppRoute.Play(provider.id, provider.randomTrack(excluding = trackId)))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = e.message ?: "Could not find a track. Try again."
-                    } finally {
-                        choosingSong = false
-                    }
-                }
-            }) { Text(if (choosingSong) "Finding a song…" else "Play a random song") }
-
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (trackId != null) {
-                    OutlinedButton(onClick = { navigate(AppRoute.Home) }) { Text("Home") }
-                } else {
-                    provider.exampleTrackId?.let { example ->
-                        OutlinedButton(onClick = {
-                            provider.activatePlayback()
-                            navigate(AppRoute.Play(provider.id, example))
-                        }) {
-                            Text("Play example")
+                        when (page) {
+                            Page.Invalid -> {
+                                Text("This playback link is invalid or its provider is unavailable.")
+                                Action("Home") { go(Page.Account) }
+                            }
+                            Page.Account -> {
+                                Label("Music provider")
+                                Gap()
+                                Orbit()
+                                when (val state = connection) {
+                                    ProviderConnection.Connecting -> Text("Connecting to Spotify…")
+                                    is ProviderConnection.SignedOut -> {
+                                        Heading("Pick your\nprovider.")
+                                        Text(if (route is AppRoute.Play) "Connect to play this track." else "Connect an account to play music.", color = Mist)
+                                        Gap()
+                                        state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                        Action("Log in with Spotify") {
+                                            provider.signIn(pendingScan?.let { AppRoute.Play(provider.id, it) } ?: route)
+                                        }
+                                        Text("Spotify Premium required", Modifier.align(Alignment.CenterHorizontally), color = Mist)
+                                    }
+                                    ProviderConnection.Connected -> {
+                                        Heading("Hi, ${name.substringBefore(' ')}.")
+                                        Row(Modifier.fillMaxWidth().tile().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(name, fontWeight = Bold)
+                                                Text("Spotify", color = Mist)
+                                            }
+                                            Glyph(Mark.Check, Accent)
+                                        }
+                                        Gap()
+                                        Action("Continue", icon = Mark.Forward) { go(Page.Menu) }
+                                        Action("Log out", plain = true) {
+                                            provider.signOut()
+                                            name = "Spotify"
+                                            draft = Draft()
+                                            services.rememberDraft(null)
+                                        }
+                                    }
+                                }
+                            }
+                            Page.Menu -> Menu(name, ::go)
+                            Page.Scan -> Scanner(services, { pendingScan = it }, { provider.connection.value == ProviderConnection.Connected }) {
+                                pendingScan = null
+                                scanned = it
+                                provider.activatePlayback()
+                                navigate(AppRoute.Play(provider.id, it.id))
+                            }
+                            Page.Player -> Player(provider, services, (route as AppRoute.Play).trackId, scanned) { go(Page.Scan) }
+                            Page.Build -> {
+                                if (draftWarning) Text("Tab storage is full. Save before leaving this page.", color = Accent)
+                                Builder(services, draft, { changed ->
+                                    draft = changed
+                                    draftWarning = runCatching {
+                                        services.rememberDraft(changed.takeUnless { it == Draft() })
+                                    }.isFailure
+                                }) { go(Page.Bingo) }
+                            }
+                            Page.Bingo -> Bingo(provider, services, { go(Page.Menu) }, { go(Page.Build) })
                         }
                     }
                 }
-                OutlinedButton(onClick = provider::signOut) { Text("Disconnect") }
             }
         }
     }
 }
 
 @Composable
-private fun Login(provider: MusicProvider, route: AppRoute, error: String?) {
-    Text(if (route is AppRoute.Play) "Connect to ${provider.name} to play this track." else "Connect a music provider.")
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(onClick = { provider.signIn(route) }) {
-        Text("Connect ${provider.name}")
-    }
-}
-
-@Composable
-private fun Playback(provider: MusicProvider, trackId: String) {
-    val status by provider.playback.collectAsState()
-    val scope = rememberCoroutineScope()
-    when (val current = status) {
-        PlaybackStatus.Idle, PlaybackStatus.Starting -> Text("Starting playback…")
-        is PlaybackStatus.Playing -> {
-            Text(current.title, style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = provider::pause) { Text("Pause") }
-        }
-        else -> {
-            when (current) {
-                is PlaybackStatus.Paused -> Text(current.title, style = MaterialTheme.typography.titleLarge)
-                PlaybackStatus.AutoplayBlocked -> Text("Your browser requires a click to start playback.")
-                is PlaybackStatus.Failed -> Text(current.message, color = MaterialTheme.colorScheme.error)
+private fun ColumnScope.Menu(name: String, go: (Page) -> Unit) {
+    Label("Welcome back, ${name.substringBefore(' ')}")
+    Heading("Let’s play.")
+    Column(Modifier.fillMaxWidth().clip(Corners).background(Brush.linearGradient(
+        0f to Color(0xFF46299E), .6f to Color(0xFF7349F6), 1f to Color(0xFF4338AF)))
+        .clickable { go(Page.Bingo) }.padding(bottom = 18.dp)) {
+        Orbit()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Bingo mode", Modifier.weight(1f), fontSize = 26.sp, fontWeight = Bold, letterSpacing = (-1).sp)
+            Box(Modifier.size(40.dp).background(Ink, CircleShape), contentAlignment = Alignment.Center) {
+                Glyph(Mark.Open, Navy)
             }
-            Button(onClick = {
-                provider.activatePlayback()
-                scope.launch { provider.play(trackId) }
-            }) { Text(if (current is PlaybackStatus.Failed) "Try playback again" else "Play") }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (page in listOf(Page.Scan, Page.Build)) {
+            val scan = page == Page.Scan
+            Column(Modifier.weight(1f).tile().clickable { go(page) }.padding(16.dp)) {
+                Canvas(Modifier.size(32.dp)) {
+                    scale(size.width / 24f, pivot = Offset.Zero) {
+                        fun line(x: Int, y: Int, u: Int, v: Int) = drawLine(if (scan) Color(0xFFA6F5DC) else Accent,
+                            Offset(x.toFloat(), y.toFloat()), Offset(u.toFloat(), v.toFloat()), 2f, StrokeCap.Round)
+                        if (scan) {
+                            repeat(4) { rotate(it*90f, Offset(12f,12f)) {
+                                line(3,9,3,3); line(3,3,9,3)
+                                if (it != 2) drawRect(Color(0xFFA6F5DC), Offset(7f,7f), Size(4f,4f))
+                            } }
+                            line(14,14,16,16)
+                        } else {
+                            line(3,5,15,5); line(3,10,13,10); line(3,15,9,15)
+                            line(17,11,17,21); line(12,16,22,16)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(23.dp))
+                Text(if (scan) "Scan QR code" else "Build a playlist", fontWeight = Bold, fontSize = 17.sp, letterSpacing = (-.6).sp)
+            }
+        }
+    }
+    Gap()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(Color(0xFF23BD72), CircleShape))
+        Text("  Spotify", color = Mist, fontSize = 14.sp)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.clickable { go(Page.Account) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = Mist, fontSize = 14.sp)
+            Glyph(Mark.Open, Mist, 15.dp)
         }
     }
 }

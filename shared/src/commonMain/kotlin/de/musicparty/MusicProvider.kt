@@ -7,12 +7,11 @@ interface MusicProvider {
     val name: String
     val connection: StateFlow<ProviderConnection>
     val playback: StateFlow<PlaybackStatus>
-    val exampleTrackId: String? get() = null
+    val position: StateFlow<Int>
 
     fun acceptsTrackId(trackId: String): Boolean
     fun signIn(returnTo: AppRoute)
     fun signOut()
-    suspend fun randomTrack(excluding: String?): String
     fun preparePlayback()
     suspend fun play(trackId: String)
     fun activatePlayback()

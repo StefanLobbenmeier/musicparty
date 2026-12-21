@@ -60,13 +60,34 @@
                     onStatus("playback_error", "Spotify could not play this track in the browser.");
                 });
                 player.addListener("autoplay_failed", () => onStatus("autoplay_failed", ""));
-                player.addListener("player_state_changed", state => {
+                let generation = 0;
+                let activeUri;
+                const report = state => {
+                    if (this.closed) return;
                     const track = state?.track_window?.current_track;
                     if (track) {
                         const artists = track.artists.map(artist => artist.name).join(", ");
-                        onTrack(track.linked_from?.uri || track.uri, artists ? `${track.name} · ${artists}` : track.name, state.paused);
+                        const uri = track.linked_from?.uri || track.uri;
+                        if (activeUri && activeUri !== uri) onTrack(activeUri, "", true, -1);
+                        activeUri = uri;
+                        onTrack(uri, artists ? `${track.name} · ${artists}` : track.name,
+                            Boolean(state.paused || state.loading), state.loading ? -1 : Math.round(state.position));
+                    } else if (activeUri) {
+                        onTrack(activeUri, "", true, -1);
+                        activeUri = null;
                     }
+                };
+                player.addListener("player_state_changed", state => {
+                    generation++;
+                    report(state);
                 });
+                // SDK events alone are sporadic. Sample the device clock, discarding stale responses.
+                this.timer = setInterval(async () => {
+                    if (!activeUri) return;
+                    const version = ++generation;
+                    const state = await player.getCurrentState().catch(() => null);
+                    if (version === generation) report(state);
+                }, 250);
 
                 if (!await player.connect() && !this.closed) {
                     onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
@@ -90,6 +111,7 @@
 
         disconnect() {
             this.closed = true;
+            clearInterval(this.timer);
             this.player?.disconnect();
             this.player = null;
         }

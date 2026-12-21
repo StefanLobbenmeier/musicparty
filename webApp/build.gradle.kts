@@ -26,6 +26,7 @@ kotlin {
         }
         webMain.dependencies {
             implementation(libs.spotify.api)
+            npm("jsqr", "1.4.0")
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.wrappers.browser)
         }

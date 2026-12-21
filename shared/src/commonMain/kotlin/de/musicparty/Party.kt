@@ -1,0 +1,110 @@
+package de.musicparty
+
+import kotlinx.serialization.Serializable
+import kotlin.random.Random
+
+@Serializable
+data class Artist(val id: String, val name: String)
+
+@Serializable
+data class Song(
+    val id: String,
+    val title: String,
+    val artists: List<Artist>,
+    val artwork: String = "",
+    val duration: Int = 0,
+    val year: Int? = null,
+    val provider: String = "spotify",
+) {
+    val key get() = "$provider:$id"
+    val credits get() = artists.joinToString { it.name }
+}
+
+@Serializable
+data class Draft(val name: String = "", val tracks: List<Song> = emptyList()) {
+    fun adding(songs: List<Song>) = copy(tracks = (tracks + songs).distinctBy { it.key })
+    fun without(song: Song) = copy(tracks = tracks.filterNot { it.key == song.key })
+}
+
+@Serializable
+data class Playlist(val id: String, val name: String, val tracks: List<Song>)
+
+@Serializable
+data class Match(val id: String, val title: String, val detail: String, val artwork: String, val song: Song? = null)
+
+enum class Filter(val kind: String) {
+    Songs("track"), Albums("album"), Artists("artist"), Playlists("playlist")
+}
+
+interface PartyServices {
+    suspend fun account(): String
+    suspend fun resolve(id: String): Song?
+    suspend fun search(filter: Filter, query: String): List<Match>
+    suspend fun expand(filter: Filter, match: Match): List<Song>
+    suspend fun playlists(): List<Playlist>
+    suspend fun save(draft: Draft)
+    fun rememberDraft(draft: Draft?)
+    fun restoreDraft(): Draft?
+    fun camera(frame: (String) -> Unit, code: (String) -> Unit, failed: (String) -> Unit): () -> Unit
+    fun scannedId(value: String): String?
+    fun reducedMotion(): Boolean
+    suspend fun artwork(url: String): String
+}
+
+fun queue(songs: List<Song>, random: Random = Random.Default): List<Song> {
+    val groups = songs.distinctBy { it.key }.groupBy { it.artists.first().id }
+        .mapValues { it.value.shuffled(random).toMutableList() }.toMutableMap()
+    return buildList {
+        var previous: String? = null
+        while (groups.isNotEmpty()) {
+            val candidates = groups.keys.filter { it != previous }
+            val largest = candidates.maxOfOrNull { groups.getValue(it).size } ?: break
+            val artist = candidates.filter { groups.getValue(it).size == largest }.random(random)
+            val group = groups.getValue(artist)
+            add(group.removeLast())
+            if (group.isEmpty()) groups.remove(artist)
+            previous = artist
+        }
+    }
+}
+
+enum class Shade(val hex: Long) {
+    Coral(0xFFFF856D), Yellow(0xFFFFDC56), Green(0xFF80E4AD), Blue(0xFF7FCAFF), Violet(0xFFC0A3FF)
+}
+
+enum class Category(val prompt: String) {
+    Artist("Who sings it?"), Year("Which year?"), Century("Which century?"), Song("Name the song");
+
+    fun answer(song: de.musicparty.Song) = when (this) {
+        Artist -> song.credits
+        Song -> song.title
+        Year -> song.year.toString()
+        Century -> {
+            val number = (requireNotNull(song.year) - 1) / 100 + 1
+            val suffix = when {
+                number % 100 in 11..13 -> "th"
+                number % 10 == 1 -> "st"
+                number % 10 == 2 -> "nd"
+                number % 10 == 3 -> "rd"
+                else -> "th"
+            }
+            "$number$suffix century"
+        }
+    }
+}
+
+data class Round(val song: Song, val shade: Shade, val category: Category) {
+    val categories get() = eligible(song)
+
+    companion object {
+        private fun eligible(song: Song) = Category.entries.filter {
+            song.year != null || it == Category.Artist || it == Category.Song
+        }
+
+        fun draw(song: Song, previous: Round?, random: Random = Random.Default) = Round(
+            song,
+            Shade.entries.filter { it != previous?.shade }.random(random),
+            eligible(song).filter { it != previous?.category }.random(random),
+        )
+    }
+}
