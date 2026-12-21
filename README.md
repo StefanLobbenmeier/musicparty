@@ -9,14 +9,27 @@ This is a Kotlin Multiplatform project targeting Web.
       Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
       folder is the appropriate location.
 
-### Running the apps
+### Run the web app
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and
-options:
+Run `./gradlew :webApp:wasmJsBrowserDevelopmentRun`, then open `http://127.0.0.1:8080/`. The Kotlin/JS build
+also works with `./gradlew :webApp:jsBrowserDevelopmentRun`. Use the loopback IP shown here since Spotify requires
+a loopback IP literal for local HTTP redirects.
 
-- Web app:
-    - Wasm target (faster, modern browsers): `./gradlew :webApp:wasmJsBrowserDevelopmentRun`
-    - JS target (slower, supports older browsers): `./gradlew :webApp:jsBrowserDevelopmentRun`
+### Connect Spotify
+
+1. In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), open the Spotify app configured in
+   Music Party. Enable **Web API** and **Web Playback SDK**, and register `http://127.0.0.1:8080/` as a redirect URI. For a hosted copy,
+   also register its exact HTTPS root URL, including the trailing slash.
+2. Make sure your Spotify Premium account can access the developer app. Add the account under **User Management**
+   if the app requires an allowlist and the account does not own it.
+3. Click **Connect Spotify**. Music Party uses its built-in Client ID and Spotify's authorization code flow with PKCE.
+   The login session stays in the tab.
+4. Choose **Play a random song** or **Play example**. You can also open a playback URL directly, for example
+   [the example track](http://127.0.0.1:8080/play/spotify/3Fcfwhm8oRrBvBZ8KGhtea). After login, the app returns to
+   the requested track. If the browser blocks autoplay, click **Play**.
+
+On a static host, serve the app's `index.html` for direct requests under `/play/`. The GitHub Pages workflow
+includes a `404.html` copy of the app shell for these links.
 
 ### Running tests
 
