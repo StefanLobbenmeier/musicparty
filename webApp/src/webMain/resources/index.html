@@ -3,7 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>musicparty</title>
+    <title>Music Party</title>
+    <base>
+    <script>
+        // Keep assets and the OAuth callback at the app root, including on GitHub project Pages.
+        const pathname = window.location.pathname;
+        const playRoute = pathname.indexOf("/play/");
+        const appPath = playRoute >= 0
+            ? pathname.slice(0, playRoute + 1)
+            : pathname.replace(/\/index\.html$/, "/").replace(/\/?$/, "/");
+        document.querySelector("base").href = window.location.origin + appPath;
+    </script>
     <link type="text/css" rel="stylesheet" href="styles.css">
 </head>
 <body style="text-align: center; align-content: center">
@@ -15,6 +25,7 @@
                           repeatCount="indefinite"/>
     </circle>
 </svg>
-<script type="application/javascript" src="webApp.js"></script>
+<script src="spotify-player.js"></script>
+<script src="webApp.js"></script>
 </body>
 </html>

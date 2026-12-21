@@ -24,5 +24,10 @@ kotlin {
 
             implementation(libs.compose.ui)
         }
+        webMain.dependencies {
+            implementation(libs.spotify.api)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.wrappers.browser)
+        }
     }
 }

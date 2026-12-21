@@ -1,0 +1,97 @@
+// Adapt the browser-only Web Playback SDK for both Kotlin/JS and Kotlin/Wasm.
+(() => {
+    let sdkPromise;
+
+    function loadSdk() {
+        if (window.Spotify?.Player) return Promise.resolve();
+        if (sdkPromise) return sdkPromise;
+
+        sdkPromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            const timer = setTimeout(() => fail(), 12000);
+
+            function fail() {
+                clearTimeout(timer);
+                delete window.onSpotifyWebPlaybackSDKReady;
+                script.remove();
+                reject(new Error("Could not load the Spotify player."));
+            }
+
+            window.onSpotifyWebPlaybackSDKReady = () => {
+                clearTimeout(timer);
+                delete window.onSpotifyWebPlaybackSDKReady;
+                resolve();
+            };
+            script.src = "https://sdk.scdn.co/spotify-player.js";
+            script.onerror = fail;
+            document.head.append(script);
+        }).catch(error => {
+            sdkPromise = null;
+            throw error;
+        });
+        return sdkPromise;
+    }
+
+    window.MusicPartySpotifyPlayer = class {
+        constructor(requestToken, onStatus, onTrack) {
+            this.onStatus = onStatus;
+            this.closed = false;
+            loadSdk().then(async () => {
+                if (this.closed) return;
+                const player = this.player = new Spotify.Player({
+                    name: "Music Party",
+                    getOAuthToken: requestToken,
+                });
+
+                player.addListener("ready", ({ device_id }) => onStatus("ready", device_id));
+                player.addListener("not_ready", () => {
+                    onStatus("player_unavailable", "The Spotify player went offline. Try again.");
+                });
+                player.addListener("initialization_error", () => {
+                    onStatus("player_unavailable", "This browser could not initialize Spotify audio.");
+                });
+                player.addListener("authentication_error", () => {
+                    onStatus("player_unavailable", "Spotify rejected the player session. Disconnect and connect again.");
+                });
+                player.addListener("account_error", () => {
+                    onStatus("player_unavailable", "In-browser playback requires Spotify Premium.");
+                });
+                player.addListener("playback_error", () => {
+                    onStatus("playback_error", "Spotify could not play this track in the browser.");
+                });
+                player.addListener("autoplay_failed", () => onStatus("autoplay_failed", ""));
+                player.addListener("player_state_changed", state => {
+                    const track = state?.track_window?.current_track;
+                    if (track) {
+                        const artists = track.artists.map(artist => artist.name).join(", ");
+                        onTrack(track.linked_from?.uri || track.uri, artists ? `${track.name} · ${artists}` : track.name, state.paused);
+                    }
+                });
+
+                if (!await player.connect() && !this.closed) {
+                    onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
+                }
+            }).catch(error => {
+                if (!this.closed) onStatus("player_unavailable", error.message);
+            });
+        }
+
+        activate() {
+            this.player?.activateElement().catch(() => this.onStatus("autoplay_failed", ""));
+        }
+
+        pause() {
+            this.player?.pause().catch(() => this.onStatus("playback_error", "Could not pause Spotify playback."));
+        }
+
+        resume() {
+            this.player?.resume().catch(() => this.onStatus("playback_error", "Could not resume Spotify playback."));
+        }
+
+        disconnect() {
+            this.closed = true;
+            this.player?.disconnect();
+            this.player = null;
+        }
+    };
+})();
