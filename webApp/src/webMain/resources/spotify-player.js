@@ -57,80 +57,117 @@
 
     window.MusicPartySpotifyPlayer = class {
         constructor(name, requestToken, onStatus, onError, onTrack) {
+            this.name = name;
+            this.requestToken = requestToken;
             this.onStatus = onStatus;
+            this.onTrack = onTrack;
             this.closed = false;
+            this.retryDelay = 5000;
             this.reportError = (operation, error = new Error()) => {
                 if (!this.closed) onError(operation, error?.name || "Error", error?.stack || "");
             };
+            this.connect();
+        }
+
+        async connect() {
+            if (this.closed || this.ready || this.connecting) return;
+            clearTimeout(this.retryTimer);
+            this.connecting = true;
             let phase = "load_sdk";
-            loadSdk().then(async () => {
+            try {
+                await loadSdk();
                 if (this.closed) return;
                 phase = "connect";
-                const player = this.player = new Spotify.Player({
-                    name,
-                    getOAuthToken: requestToken,
-                });
-
-                player.addListener("ready", ({ device_id }) => onStatus("ready", device_id));
-                const failures = {
-                    not_ready: "The Spotify player went offline. Try again.",
-                    initialization_error: "This browser could not initialize Spotify audio.",
-                    authentication_error: "Spotify rejected the player session. Disconnect and connect again.",
-                    account_error: "In-browser playback requires Spotify Premium.",
-                    playback_error: "Spotify could not play this track in the browser.",
-                };
-                for (const [event, message] of Object.entries(failures)) {
-                    player.addListener(event, () => {
-                        this.reportError(event);
-                        onStatus(event === "playback_error" ? event : "player_unavailable", message);
-                    });
-                }
-                player.addListener("autoplay_failed", () => onStatus("autoplay_failed", ""));
-                let generation = 0;
-                let activeUri;
-                const report = state => {
-                    if (this.closed) return;
-                    const track = state?.track_window?.current_track;
-                    if (track) {
-                        const artists = track.artists.map(artist => artist.name).join(", ");
-                        const uri = track.linked_from?.uri || track.uri;
-                        if (activeUri && activeUri !== uri) onTrack(activeUri, "", true, -1);
-                        activeUri = uri;
-                        onTrack(uri, artists ? `${track.name} · ${artists}` : track.name,
-                            Boolean(state.paused || state.loading), state.loading ? -1 : Math.round(state.position));
-                    } else if (activeUri) {
-                        onTrack(activeUri, "", true, -1);
-                        activeUri = null;
-                    }
-                };
-                player.addListener("player_state_changed", state => {
-                    generation++;
-                    report(state);
-                });
-                // SDK events alone are sporadic. Sample the device clock, discarding stale responses.
-                let stateReadFailed = false;
-                this.timer = setInterval(async () => {
-                    if (!activeUri) return;
-                    const version = ++generation;
-                    let state = null;
-                    try {
-                        state = await player.getCurrentState();
-                        stateReadFailed = false;
-                    } catch (error) {
-                        if (!stateReadFailed) this.reportError("get_current_state", error);
-                        stateReadFailed = true;
-                    }
-                    if (version === generation) report(state);
-                }, 250);
-
-                if (!await player.connect() && !this.closed) {
+                this.player ??= this.createPlayer();
+                if (!await this.player.connect() && !this.closed && !this.ready) {
                     this.reportError("connect_returned_false");
-                    onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
+                    this.onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
+                    this.retryConnection();
                 }
-            }).catch(error => {
+            } catch (error) {
                 this.reportError(phase, error);
-                if (!this.closed) onStatus("player_unavailable", error?.message || "Could not connect the Spotify player.");
+                if (!this.closed) {
+                    this.onStatus("player_unavailable", error?.message || "Could not connect the Spotify player.");
+                    this.retryConnection();
+                }
+            } finally {
+                this.connecting = false;
+            }
+        }
+
+        retryConnection() {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = setTimeout(() => this.connect(), this.retryDelay);
+            this.retryDelay = Math.min(this.retryDelay * 2, 60000);
+        }
+
+        createPlayer() {
+            const player = new Spotify.Player({ name: this.name, getOAuthToken: this.requestToken });
+            const onStatus = (event, detail) => {
+                if (!this.closed) this.onStatus(event, detail);
+            };
+            player.addListener("ready", ({ device_id }) => {
+                if (this.closed) return;
+                this.ready = true;
+                this.retryDelay = 5000;
+                clearTimeout(this.retryTimer);
+                onStatus("ready", device_id);
             });
+            const failures = {
+                not_ready: "The Spotify player went offline. Try again.",
+                initialization_error: "This browser could not initialize Spotify audio.",
+                authentication_error: "Spotify rejected the player session. Disconnect and connect again.",
+                account_error: "In-browser playback requires Spotify Premium.",
+                playback_error: "Spotify could not play this track in the browser.",
+            };
+            for (const [event, message] of Object.entries(failures)) {
+                player.addListener(event, () => {
+                    if (this.closed) return;
+                    if (event !== "playback_error") this.ready = false;
+                    if (event === "not_ready") this.retryConnection();
+                    this.reportError(event);
+                    onStatus(event === "playback_error" ? event : "player_unavailable", message);
+                });
+            }
+            player.addListener("autoplay_failed", () => onStatus("autoplay_failed", ""));
+            let generation = 0;
+            let activeUri;
+            const report = state => {
+                if (this.closed) return;
+                const track = state?.track_window?.current_track;
+                if (track) {
+                    const artists = track.artists.map(artist => artist.name).join(", ");
+                    const uri = track.linked_from?.uri || track.uri;
+                    if (activeUri && activeUri !== uri) this.onTrack(activeUri, "", true, -1);
+                    activeUri = uri;
+                    this.onTrack(uri, artists ? `${track.name} · ${artists}` : track.name,
+                        Boolean(state.paused || state.loading), state.loading ? -1 : Math.round(state.position));
+                } else if (activeUri) {
+                    this.onTrack(activeUri, "", true, -1);
+                    activeUri = null;
+                }
+            };
+            player.addListener("player_state_changed", state => {
+                generation++;
+                report(state);
+            });
+            // SDK events alone are sporadic. Sample the device clock, discarding stale responses.
+            let stateReadFailed = false;
+            this.timer = setInterval(async () => {
+                if (!activeUri) return;
+                const version = ++generation;
+                let state = null;
+                try {
+                    state = await player.getCurrentState();
+                    stateReadFailed = false;
+                } catch (error) {
+                    if (!stateReadFailed) this.reportError("get_current_state", error);
+                    stateReadFailed = true;
+                }
+                if (version === generation) report(state);
+            }, 250);
+
+            return player;
         }
 
         activate() {
@@ -140,22 +177,20 @@
             });
         }
 
-        pause() {
-            this.player?.pause().catch(error => {
+        async pause(onComplete) {
+            try {
+                await this.player?.pause();
+            } catch (error) {
                 this.reportError("pause", error);
-                this.onStatus("playback_error", "Could not pause Spotify playback.");
-            });
-        }
-
-        resume() {
-            this.player?.resume().catch(error => {
-                this.reportError("resume", error);
-                this.onStatus("playback_error", "Could not resume Spotify playback.");
-            });
+                if (!this.closed && !onComplete) this.onStatus("playback_error", "Could not pause Spotify playback.");
+            } finally {
+                onComplete?.();
+            }
         }
 
         disconnect() {
             this.closed = true;
+            clearTimeout(this.retryTimer);
             clearInterval(this.timer);
             this.player?.disconnect();
             this.player = null;

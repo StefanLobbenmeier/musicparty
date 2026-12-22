@@ -43,10 +43,6 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
             name = attempt({}) { services.account() } ?: "Spotify"
         }
     }
-    LaunchedEffect(page, connection) {
-        if (connection == ProviderConnection.Connected && page != Page.Player) provider.preparePlayback()
-    }
-
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Navy, onBackground = Ink,
         surface = Navy, onSurface = Ink, onSurfaceVariant = Mist, onPrimary = Navy)) {
         Surface(Modifier.fillMaxSize(), color = Navy) {
