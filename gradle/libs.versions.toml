@@ -3,6 +3,7 @@ androidx-lifecycle = "2.11.1"
 composeMultiplatform = "1.13.0"
 kotlin = "2.5.0"
 kotlin-wrappers = "2026.12.1"
+kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 material3 = "1.13.0"
 navigation3 = "1.1.1"
@@ -18,6 +19,7 @@ compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMul
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 spotify-api = { module = "com.adamratzman:spotify-api-kotlin-core", version.ref = "spotify" }

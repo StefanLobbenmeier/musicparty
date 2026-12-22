@@ -31,8 +31,9 @@ a loopback IP literal for local HTTP redirects.
 5. In **Build a playlist**, search Spotify, review tracks and save the selection with a unique name. Spotify
    may limit playlist contents to lists you own or collaborate on. When artist top tracks are unavailable,
    Music Party proposes search results credited to the selected artist.
-6. In **Bingo mode**, select a saved playlist. The app checks availability before the first spin. Press
-   **Play round** after each spin. The host judges answers verbally. The countdown follows Spotify playback.
+6. In **Bingo mode**, select a saved playlist. The app shuffles the tracks, checks availability five at a time,
+   and skips unavailable songs. Press **Play round** after each spin. The host judges answers verbally.
+   The countdown follows Spotify playback.
 
 In the player or during a Bingo guess, tap the current device to choose another Spotify Connect output.
 Use **Refresh devices** after opening Spotify on another device. Choose **This device** to return playback
