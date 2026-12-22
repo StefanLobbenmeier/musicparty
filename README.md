@@ -22,7 +22,8 @@ a loopback IP literal for local HTTP redirects.
    also register its exact HTTPS root URL, including the trailing slash.
 2. Make sure your Spotify Premium account can access the developer app. Add the account under **User Management**
    if the app requires an allowlist and the account does not own it.
-3. Choose **Log in with Spotify** and then **Continue**. Music Party uses PKCE and keeps the login in the tab.
+3. Choose **Log in with Spotify** and then **Continue**. Music Party uses PKCE and remembers the Spotify session
+   across restarts in the same browser profile or installed app.
    Log out from the account screen. Saved playlists stay in IndexedDB for the current browser profile and origin.
 4. Choose **Scan QR code** to open a camera or paste a Spotify track link. The scanner uses the locally bundled
    jsQR decoder. Camera access requires HTTPS or a loopback origin. You can also open a playback URL directly,
