@@ -2,12 +2,17 @@ package de.musicparty
 
 import com.adamratzman.spotify.models.Device
 
-internal val browser = PlaybackDevice("browser", "This device", DeviceKind.Computer)
-
-internal fun playbackDevices(devices: List<Device>, browserId: String?): List<PlaybackDevice> {
+internal fun playbackDevices(
+    devices: List<Device>,
+    browser: PlaybackDevice,
+    browserPlayerName: String,
+    spotifyDeviceId: String?,
+): List<PlaybackDevice> {
     val remote = devices.mapNotNull { device ->
         val id = device.id ?: return@mapNotNull null
-        if (id.isBlank() || device.isRestricted || id == browserId) return@mapNotNull null
+        if (id.isBlank() || device.isRestricted || id == spotifyDeviceId || device.name == browserPlayerName) {
+            return@mapNotNull null
+        }
         val kind = when (device.typeString.lowercase()) {
             "computer" -> DeviceKind.Computer
             "smartphone", "tablet" -> DeviceKind.Phone

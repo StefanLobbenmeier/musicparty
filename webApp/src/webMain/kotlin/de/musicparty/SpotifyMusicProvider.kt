@@ -40,12 +40,14 @@ internal class SpotifyMusicProvider(
     private val redirectUri: String,
     private val scope: CoroutineScope,
 ) : MusicProvider, PlaybackDevices {
+    private val browser = PlaybackDevice(musicPartySpotifyBrowserDeviceId(), "This device", DeviceKind.Computer)
+    private val browserPlayerName = "Music Party (${browser.id})"
     private val selected = MutableStateFlow(browser)
     override val output = selected.asStateFlow()
     private val commands = Mutex()
     private val tokenRefresh = Mutex()
     private var monitor: Job? = null
-    private var browserId: String? = null
+    private var spotifyDeviceId: String? = null
     private val remoteId get() = selected.value.takeUnless { it == browser }?.id
 
     override val id = "spotify"
@@ -185,7 +187,7 @@ internal class SpotifyMusicProvider(
     override suspend fun availableDevices(): List<PlaybackDevice> {
         val client = checkNotNull(api)
         try {
-            return playbackDevices(client.player.getDevices(), browserId)
+            return playbackDevices(client.player.getDevices(), browser, browserPlayerName, spotifyDeviceId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -414,6 +416,7 @@ internal class SpotifyMusicProvider(
         val ready = CompletableDeferred<String>()
         readyDevice = ready
         player = MusicPartySpotifyPlayer(
+            name = browserPlayerName,
             requestToken = { send ->
                 scope.launch {
                     try {
@@ -432,7 +435,7 @@ internal class SpotifyMusicProvider(
                 if (readyDevice === ready) {
                     when (event) {
                         "ready" -> {
-                            browserId = detail
+                            spotifyDeviceId = detail
                             ready.complete(detail)
                         }
                         "player_unavailable" -> playerFailed(ready, detail)
@@ -465,7 +468,7 @@ internal class SpotifyMusicProvider(
 
     private fun disconnectPlayer() {
         val previous = player
-        browserId = null
+        spotifyDeviceId = null
         readyDevice = null
         player = null
         previous?.disconnect()
@@ -541,7 +544,10 @@ internal class SpotifyMusicProvider(
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun URLSearchParams.value(key: String): String? = get(key.toJsString())?.toKotlinString()
 
+private external fun musicPartySpotifyBrowserDeviceId(): String
+
 private external class MusicPartySpotifyPlayer(
+    name: String,
     requestToken: ((String) -> Unit) -> Unit,
     onStatus: (String, String) -> Unit,
     onTrack: (String, String, Boolean, Int) -> Unit,
