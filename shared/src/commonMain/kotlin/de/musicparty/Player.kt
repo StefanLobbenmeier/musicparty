@@ -134,7 +134,7 @@ internal fun Controls(provider: MusicProvider, id: String, status: PlaybackStatu
         else {
             provider.preparePlayback()
             provider.activatePlayback()
-            scope.launch { provider.play(id) }
+            scope.launch { provider.play(id, secretPlayback = guessing) }
         }
     }
 }

@@ -35,7 +35,12 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
                 }
             }
         }
-        return json.decodeFromString(data)
+        try {
+            return json.decodeFromString(data)
+        } catch (e: Exception) {
+            reportException("browser.$operation.decode", e)
+            throw e
+        }
     }
 
     override suspend fun account() = request<String>("account")
@@ -51,13 +56,18 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
     }
 
     override fun rememberDraft(draft: Draft?) {
-        if (draft == null) sessionStorage.removeItem(draftKey)
-        else sessionStorage.setItem(draftKey, json.encodeToString(draft))
+        try {
+            if (draft == null) sessionStorage.removeItem(draftKey)
+            else sessionStorage.setItem(draftKey, json.encodeToString(draft))
+        } catch (e: Exception) {
+            reportException("browser.remember_draft", e)
+            throw e
+        }
     }
 
     override fun restoreDraft() = runCatching {
         sessionStorage.getItem(draftKey)?.let { json.decodeFromString<Draft>(it) }
-    }.getOrNull()
+    }.onFailure { reportException("browser.restore_draft", it) }.getOrNull()
 
     override fun scannedId(value: String) = MusicPartyBrowser.scannedId(value).ifEmpty { null }
     override fun camera(frame: (String) -> Unit, code: (String) -> Unit, failed: (String) -> Unit) =
