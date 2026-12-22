@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import web.location.location
+import web.storage.localStorage
 import web.storage.sessionStorage
 import web.url.URLSearchParams
 import kotlin.js.ExperimentalWasmJsInterop
@@ -42,6 +43,7 @@ internal class SpotifyMusicProvider(
     private val selected = MutableStateFlow(browser)
     override val output = selected.asStateFlow()
     private val commands = Mutex()
+    private val tokenRefresh = Mutex()
     private var monitor: Job? = null
     private var browserId: String? = null
     private val remoteId get() = selected.value.takeUnless { it == browser }?.id
@@ -131,25 +133,28 @@ internal class SpotifyMusicProvider(
     }
 
     suspend fun restoreSession() {
-        val session = sessionStorage.getItem(tokenKey)?.let(::URLSearchParams)
-        val clientId = session?.value("clientId")
-        val storedToken = session?.value("token")
-        if (clientId != CLIENT_ID || storedToken == null) {
-            clearSession()
-            return
-        }
-
         if (api != null) return
 
         try {
+            val saved = runCatching { localStorage.getItem(tokenKey) }.getOrNull()
+            val session = (saved ?: sessionStorage.getItem(tokenKey))?.let(::URLSearchParams)
+            val clientId = session?.value("clientId")
+            val storedToken = session?.value("token")
+            if (clientId != CLIENT_ID || storedToken == null) {
+                mutableConnection.value = ProviderConnection.SignedOut()
+                return
+            }
+
             val token = Json.decodeFromString(Token.serializer(), storedToken)
             if (token.scopes?.contains(SpotifyScope.UserReadPlaybackState) == false) {
                 clearSession("Connect again to enable playback device selection.")
                 return
             }
-            api = spotifyClientPkceApi(clientId, redirectUri, token) {
+            val client = spotifyClientPkceApi(clientId, redirectUri, token) {
                 onTokenRefresh = { if (api === it) storeToken(it.token) }
             }.build()
+            if (saved == null) storeToken(client.token)
+            api = client
             mutableConnection.value = ProviderConnection.Connected
         } catch (e: CancellationException) {
             throw e
@@ -163,7 +168,7 @@ internal class SpotifyMusicProvider(
     suspend fun accessToken(): String {
         val client = checkNotNull(api)
         try {
-            return (if (client.token.shouldRefresh()) client.refreshToken() else client.token).accessToken
+            return currentAccessToken(client)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -412,8 +417,8 @@ internal class SpotifyMusicProvider(
             requestToken = { send ->
                 scope.launch {
                     try {
-                        val token = if (client.token.shouldRefresh()) client.refreshToken() else client.token
-                        if (api === client && readyDevice === ready) send(token.accessToken)
+                        val token = currentAccessToken(client)
+                        if (api === client && readyDevice === ready) send(token)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -466,21 +471,40 @@ internal class SpotifyMusicProvider(
         previous?.disconnect()
     }
 
+    private suspend fun currentAccessToken(client: SpotifyClientApi): String = tokenRefresh.withLock {
+        if (client.token.shouldRefresh()) client.refreshToken()
+        client.token.accessToken
+    }
+
     private fun storeToken(token: Token) {
         val session = URLSearchParams().apply {
             set("clientId", CLIENT_ID)
             set("token", Json.encodeToString(Token.serializer(), token))
         }
-        sessionStorage.setItem(tokenKey, session.toString())
+        val saved = session.toString()
+        if (runCatching { localStorage.setItem(tokenKey, saved) }.isSuccess) {
+            sessionStorage.removeItem(tokenKey)
+        } else {
+            sessionStorage.setItem(tokenKey, saved)
+        }
     }
 
     private fun clearSession(message: String? = null) {
         stop()
         selected.value = browser
         api = null
-        sessionStorage.removeItem(tokenKey)
-        sessionStorage.removeItem(loginKey)
         mutableConnection.value = ProviderConnection.SignedOut(message)
+        try {
+            localStorage.removeItem(tokenKey)
+        } catch (_: Exception) {
+            // Persistent storage can be disabled by the browser.
+        }
+        try {
+            sessionStorage.removeItem(tokenKey)
+            sessionStorage.removeItem(loginKey)
+        } catch (_: Exception) {
+            // A restricted browser can disable tab storage as well.
+        }
     }
 
     private fun handleSpotifyError(error: Exception, fallback: String): String {
