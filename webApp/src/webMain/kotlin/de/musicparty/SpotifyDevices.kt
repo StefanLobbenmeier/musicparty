@@ -27,6 +27,7 @@ internal fun playbackDevices(
 // even if navigation or sign-out has already cleared the provider's selection.
 internal class PlaybackRequest(val uri: String, val secretPlayback: Boolean = false) {
     var remoteTarget: String? = null
+    var browserTarget: String? = null
 
     fun matches(deviceId: String?, trackId: String, linkedId: String?): Boolean =
         remoteTarget != null && remoteTarget == deviceId && uri == "spotify:track:${linkedId ?: trackId}"
