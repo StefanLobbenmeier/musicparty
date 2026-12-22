@@ -369,6 +369,63 @@
   resolved "https://registry.yarnpkg.com/@pkgjs/parseargs/-/parseargs-0.11.0.tgz#a77ea742fab25775145434eb1d2328cf5013ac33"
   integrity sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==
 
+"@sentry/browser-utils@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/browser-utils/-/browser-utils-11.29.0.tgz#7dbbc38c9e77fb8ae83f340e55d6d0ddecc33db6"
+  integrity sha512-EigaV7AOq6ES7A6Q5gwFzMqE8gRcNO+8JzKoSNf5tGzzB7O7p/jzkrwHyoDLci/82K1cQsQRfL+Z0DLN81Trzw==
+  dependencies:
+    "@sentry/conventions" "^0.38.0"
+    "@sentry/core" "11.29.0"
+    web-vitals "^6.2.3"
+
+"@sentry/browser@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/browser/-/browser-11.29.0.tgz#8604e8e89e44c81c7e843958ce7bbe95c5164ec3"
+  integrity sha512-W6oBsnp7gYkGpkhoAGsneu09JW9MzSiR6mmF69YX2+6IKaexTvQOARGYfjaSc9VydnfEizPDmXXZN02Fezm6cw==
+  dependencies:
+    "@sentry/browser-utils" "11.29.0"
+    "@sentry/conventions" "^0.38.0"
+    "@sentry/core" "11.29.0"
+    "@sentry/feedback" "11.29.0"
+    "@sentry/replay" "11.29.0"
+    "@sentry/replay-canvas" "11.29.0"
+
+"@sentry/conventions@^0.38.0":
+  version "0.38.0"
+  resolved "https://registry.yarnpkg.com/@sentry/conventions/-/conventions-0.38.0.tgz#0062aa2bdd15fc9b824e2a176232d9f95bfcde39"
+  integrity sha512-JMjECG8vRRZUffebxoqx9BVorVd0J0u4t9xJGY3E2VAGce47v/C6JutV+5muoEXHgDrx68OnMFaQA8qNeD/0tw==
+
+"@sentry/core@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/core/-/core-11.29.0.tgz#6ba07fdad3077fb8f8e92012eda382c1f27704c6"
+  integrity sha512-+jenCtqbdbBlX8Zhb9TF4ysq3nfUoSj8+afgK3SNqkUY5rlrQcPAHFYlwNCy6+mrheIIlbwMgDa0G3zoQ7xAhQ==
+  dependencies:
+    "@sentry/conventions" "^0.38.0"
+
+"@sentry/feedback@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/feedback/-/feedback-11.29.0.tgz#b4e7be1b65c2fabf77ac5e02ed1edc17f1d2a4f8"
+  integrity sha512-co+iHnZnAwru5kTi190DrTczfTJo9bnKZHFn6XLcNY8vK6DhNHRKLy9sQ7l7EYKoxXBcT5G/wWDLs12WJbz8wA==
+  dependencies:
+    "@sentry/core" "11.29.0"
+
+"@sentry/replay-canvas@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/replay-canvas/-/replay-canvas-11.29.0.tgz#5f286322d34f96e09306ddc274f640face7cc052"
+  integrity sha512-NCOzTPBT/teWy4MN6mWsQ+HolfvffGAACl0h/fIctNlRVPzpQjJnOJ2E9ivDUTZH3ZXJPk0oaYHnWfgzUy1KKA==
+  dependencies:
+    "@sentry/browser-utils" "11.29.0"
+    "@sentry/core" "11.29.0"
+    "@sentry/replay" "11.29.0"
+
+"@sentry/replay@11.29.0":
+  version "11.29.0"
+  resolved "https://registry.yarnpkg.com/@sentry/replay/-/replay-11.29.0.tgz#d2a5e8f1e908f1b297c77f1da0cd3e3187ed5986"
+  integrity sha512-vkOpkyCE4OFctFThNkZP688S70H8lekRFC+sKK+QaLaHdJOlgBcCQaGFz4fElRnIoPI3Fe7we8j9qIpOF4D68A==
+  dependencies:
+    "@sentry/browser-utils" "11.29.0"
+    "@sentry/core" "11.29.0"
+
 "@socket.io/component-emitter@~3.1.0":
   version "3.1.2"
   resolved "https://registry.yarnpkg.com/@socket.io/component-emitter/-/component-emitter-3.1.2.tgz#821f8442f4175d8f0467b9daf26e3a18e2d02af2"
@@ -2893,6 +2950,11 @@ watchpack@^2.5.2:
   integrity sha512-mZ6sbis7A4vftGDR/uoFvAveEMnang//rKk2WB0B34GtXt+p6yMS7lx23s7BozLpFRPlvHoLhjgI6CXns7w5Pg==
   dependencies:
     graceful-fs "^4.1.2"
+
+web-vitals@^6.2.3:
+  version "6.2.3"
+  resolved "https://registry.yarnpkg.com/web-vitals/-/web-vitals-6.2.3.tgz#8581188b2a46875d04b9536ab06b352e3a0468b8"
+  integrity sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A==
 
 webpack-cli@7.2.3:
   version "7.2.3"
