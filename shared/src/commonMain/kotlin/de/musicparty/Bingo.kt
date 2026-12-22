@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -39,12 +40,11 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
     var selection by remember { mutableStateOf<Playlist?>(null) }
     var message by remember { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
-    var songs by remember { mutableStateOf(emptyList<Song>()) }
-    var skipped by remember { mutableIntStateOf(0) }
+    var queue by remember { mutableStateOf<BingoQueue?>(null) }
     var index by remember { mutableIntStateOf(0) }
     var round by remember { mutableStateOf<Round?>(null) }
     var checking by remember { mutableStateOf(false) }
-    var warning by remember { mutableStateOf("") }
+    var availabilityCheck by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     DisposableEffect(provider) { onDispose { provider.stop() } }
     LaunchedEffect(retry) {
@@ -55,34 +55,37 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
             message = ""
         }
     }
-    fun spin(next: Int) {
-        index = next
-        round = Round.draw(songs[next], if (next == 0) null else round)
-        stage = Stage.Spin
-        warning = ""
-        provider.preparePlayback()
-    }
-    fun checkList(list: Playlist) {
+    fun nextRound(tracks: BingoQueue) {
+        if (checking) return
         checking = true
         message = "Checking availability…"
-        scope.launch {
-            attempt({ message = it }) {
-                val available = list.tracks.filter { it.provider == provider.id }.mapNotNull { services.resolve(it.id) }
-                songs = queue(available)
-                skipped = available.size - songs.size
-                val missing = list.tracks.size - available.size
-                message = ""
-                warning = listOfNotNull(
-                    if (missing > 0) "$missing unavailable tracks will be skipped." else null,
-                    if (skipped > 0) "The artist mix allows only ${songs.size} of ${available.size} tracks without repeating an artist." else null
-                ).joinToString(" ")
-                if (songs.isEmpty()) {
-                    warning = ""
-                    message = "No playable tracks. Choose another playlist."
-                } else if (warning.isEmpty()) spin(0)
+        availabilityCheck = scope.launch {
+            val previous = round
+            try {
+                attempt({ message = it }) {
+                    val song = tracks.next(previous?.song, services::resolve)
+                    message = ""
+                    if (song != null) {
+                        if (previous != null) index++
+                        round = Round.draw(song, previous)
+                        stage = Stage.Spin
+                        provider.preparePlayback()
+                    } else if (previous == null) {
+                        message = "No playable tracks. Choose another playlist."
+                    } else {
+                        stage = Stage.Done
+                    }
+                }
+            } finally {
+                if (queue === tracks) checking = false
             }
-            checking = false
         }
+    }
+    fun start(list: Playlist) {
+        val tracks = queue?.takeIf { it.hasRemaining } ?: BingoQueue(list.tracks, provider.id).also { queue = it }
+        round = null
+        index = 0
+        nextRound(tracks)
     }
     fun reveal() {
         provider.stop()
@@ -91,6 +94,10 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
     Header({
         if (stage == Stage.Pick || stage == Stage.Done) menu()
         else {
+            availabilityCheck?.cancel()
+            queue = null
+            checking = false
+            message = ""
             provider.stop()
             stage = Stage.Pick
         }
@@ -108,19 +115,17 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
                     if (!checking) {
                         selection = item
                         message = ""
-                        warning = ""
+                        queue = null
                     }
                 }
             }
         }
         Gap()
         if (message.isNotEmpty()) Text(message, color = Accent)
-        if (warning.isNotEmpty()) Text(warning, color = Accent)
         when {
             lists == null -> if (message != "Loading playlists…") Action("Retry") { retry++ }
             list == null -> Action("Build a playlist", click = build)
-            warning.isNotEmpty() -> Action("Continue · ${songs.size} rounds") { spin(0) }
-            else -> Action("Spin the wheel", !checking, icon = Mark.Forward) { checkList(list) }
+            else -> Action("Spin the wheel", !checking, icon = Mark.Forward) { start(list) }
         }
         return
     }
@@ -129,11 +134,12 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
         Orbit()
         Heading("That’s a wrap!")
         Text("${index + 1} ${if (index == 0) "round" else "rounds"} played.")
-        if (skipped > 0) Text("Remaining tracks would repeat the last artist.", color = Mist)
+        if (queue?.hasRemaining == true) Text("Remaining tracks would repeat the last artist.", color = Mist)
         Gap()
         Action("Play again") {
             stage = Stage.Pick
-            checkList(requireNotNull(list))
+            queue = null
+            start(requireNotNull(list))
         }
         Action("Main menu", plain = true, click = menu)
         return
@@ -189,8 +195,13 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
         Action("Reveal answer", click = ::reveal)
         Controls(provider, song.id, status, guessing = true)
     } else {
-        if (index == songs.lastIndex) Action("Finish game") { stage = Stage.Done }
-        else Action("Next round", icon = Mark.Forward) { spin(index + 1) }
+        val tracks = requireNotNull(queue)
+        if (message.isNotEmpty()) Text(message, color = Accent)
+        if (checking || tracks.hasNext(song)) {
+            Action("Next round", !checking, icon = Mark.Forward) { nextRound(tracks) }
+        } else {
+            Action("Finish game") { stage = Stage.Done }
+        }
         Action("End game", plain = true, click = menu)
     }
 }
