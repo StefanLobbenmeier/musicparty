@@ -153,7 +153,7 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
         Wheel(current, services.reducedMotion()) {
             provider.activatePlayback()
             stage = Stage.Guess
-            scope.launch { provider.play(song.id) }
+            scope.launch { provider.play(song.id, secretPlayback = true) }
         }
         return
     }

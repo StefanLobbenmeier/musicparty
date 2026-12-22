@@ -25,7 +25,7 @@ internal fun playbackDevices(
 
 // Keep the destination with the track so a queued stop follows an in-flight transfer,
 // even if navigation or sign-out has already cleared the provider's selection.
-internal class PlaybackRequest(val uri: String) {
+internal class PlaybackRequest(val uri: String, val secretPlayback: Boolean = false) {
     var remoteTarget: String? = null
 
     fun matches(deviceId: String?, trackId: String, linkedId: String?): Boolean =

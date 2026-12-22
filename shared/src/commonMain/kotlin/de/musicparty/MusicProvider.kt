@@ -13,7 +13,7 @@ interface MusicProvider {
     fun signIn(returnTo: AppRoute)
     fun signOut()
     fun preparePlayback()
-    suspend fun play(trackId: String)
+    suspend fun play(trackId: String, secretPlayback: Boolean = false)
     fun activatePlayback()
     fun pause()
     fun stop()

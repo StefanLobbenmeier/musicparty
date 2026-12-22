@@ -3,6 +3,9 @@
     const idPattern = /^[A-Za-z0-9]{22}$/;
     const api = "https://api.spotify.com/v1/";
     const image = item => item?.images?.[0]?.url || "";
+    const reportException = (operation, error) => window.MusicPartyTelemetry?.capture(
+        operation, error?.name || "Error", error?.stack || "", 0, "", "",
+    );
 
     function scannedId(raw) {
         const input = raw.trim();
@@ -152,8 +155,11 @@
             video.srcObject = stream;
             await video.play();
             capture();
-        })().catch(() => {
-            if (!closed) failed("Camera unavailable. Allow camera access or paste a track link.");
+        })().catch(error => {
+            if (!closed) {
+                reportException("browser.camera", error);
+                failed("Camera unavailable. Allow camera access or paste a track link.");
+            }
             close();
         });
         return close;
@@ -178,7 +184,10 @@
         request(token, operation, kind, value, name, done) {
             const result = operation === "library" ? library(value) :
                 operation === "artwork" ? artwork(value) : catalog(token, operation, kind, value, name);
-            result.then(data => done(JSON.stringify(data), ""), error => done("", error.message || "Try again."));
+            result.then(data => done(JSON.stringify(data), ""), error => {
+                reportException("browser." + operation, error);
+                done("", error.message || "Try again.");
+            });
         }
     };
 })();
