@@ -1,6 +1,27 @@
 // Adapt the browser-only Web Playback SDK for both Kotlin/JS and Kotlin/Wasm.
 (() => {
+    const deviceIdKey = "musicparty.spotify.browserDeviceId";
+    let browserDeviceId;
     let sdkPromise;
+
+    window.musicPartySpotifyBrowserDeviceId = () => {
+        if (browserDeviceId) return browserDeviceId;
+
+        try {
+            browserDeviceId = localStorage.getItem(deviceIdKey);
+            if (browserDeviceId) return browserDeviceId;
+        } catch {
+            // Blocked storage still allows an ID for this page.
+        }
+
+        browserDeviceId = crypto.randomUUID();
+        try {
+            localStorage.setItem(deviceIdKey, browserDeviceId);
+        } catch {
+            // Keep the in-memory ID for reconnects on this page.
+        }
+        return browserDeviceId;
+    };
 
     function loadSdk() {
         if (window.Spotify?.Player) return Promise.resolve();
@@ -33,13 +54,13 @@
     }
 
     window.MusicPartySpotifyPlayer = class {
-        constructor(requestToken, onStatus, onTrack) {
+        constructor(name, requestToken, onStatus, onTrack) {
             this.onStatus = onStatus;
             this.closed = false;
             loadSdk().then(async () => {
                 if (this.closed) return;
                 const player = this.player = new Spotify.Player({
-                    name: "Music Party",
+                    name,
                     getOAuthToken: requestToken,
                 });
 
