@@ -35,6 +35,28 @@ jobs:
       - name: Build Wasm distribution
         run: ./gradlew :webApp:wasmJsBrowserDistribution --console=plain
 
+      - name: Set up Node.js for Sentry
+        if: github.ref == 'refs/heads/main'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Install Sentry CLI
+        if: github.ref == 'refs/heads/main'
+        run: npm install --global sentry@4.8.0
+
+      - name: Upload source maps to Sentry
+        if: github.ref == 'refs/heads/main'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: stefan-lobbenmeier
+          SENTRY_PROJECT: musicparty
+        working-directory: webApp/build/dist/wasmJs/productionExecutable
+        run: |
+          : "${SENTRY_AUTH_TOKEN:?Set the SENTRY_AUTH_TOKEN GitHub Actions secret}"
+          sentry sourcemap upload .
+          find . -type f -name '*.map' -delete
+
       - name: Serve the app for direct playback links
         run: cp webApp/build/dist/wasmJs/productionExecutable/{index,404}.html
 
