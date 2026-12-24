@@ -16,9 +16,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Scanner(
     services: PartyServices,
-    pending: (String?) -> Unit,
-    connected: () -> Boolean,
     activatePlayback: () -> Unit,
+    validate: (Song) -> String?,
     play: (Song) -> Unit,
 ) {
     var frame by remember { mutableStateOf("") }
@@ -35,16 +34,14 @@ internal fun Scanner(
             return
         }
         busy = true
-        pending(id)
         message = "Finding track…"
         scope.launch {
             val song = attempt({ message = it }) {
-                services.resolve(id) ?: error("Track unavailable. Try another code.")
+                val track = services.resolve(id) ?: error("Track unavailable. Try another code.")
+                validate(track)?.let { error(it) }
+                track
             }
-            if (song != null) play(song) else {
-                if (connected()) pending(null)
-                busy = false
-            }
+            if (song != null) play(song) else busy = false
         }
     }
     DisposableEffect(services) {
@@ -86,8 +83,8 @@ internal fun Scanner(
 private fun time(ms: Int) = "${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}"
 
 @Composable
-internal fun ColumnScope.Player(provider: MusicProvider, services: PartyServices, id: String, scanned: Song?, scan: () -> Unit) {
-    var song by remember(id) { mutableStateOf(scanned?.takeIf { it.id == id }) }
+internal fun ColumnScope.Player(provider: MusicProvider, services: PartyServices, id: String) {
+    var song by remember(id) { mutableStateOf<Song?>(null) }
     var error by remember { mutableStateOf("") }
     val position by provider.position.collectAsState()
     val status by provider.playback.collectAsState()
@@ -115,7 +112,6 @@ internal fun ColumnScope.Player(provider: MusicProvider, services: PartyServices
     Gap()
     DeviceSwitcher(provider)
     Controls(provider, id, status)
-    Action("Scan another", plain = true, click = scan)
 }
 
 @Composable

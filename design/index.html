@@ -3,7 +3,7 @@
 <title>Music Party • After Hours</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:var(--foreground, #24242a);font:14px var(--font-sans,Arial,sans-serif)}main{max-width:680px;margin:auto}nav{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 16px}
-button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button:hover{filter:brightness(.93)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible{outline:3px solid #4980ff;outline-offset:2px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button:hover{filter:brightness(.93)}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4980ff;outline-offset:2px}
 nav button{padding:7px 10px;border-radius:20px;font-size:12px;background:var(--secondary,#eeeef2)}nav .on{background:var(--foreground,#202127);color:var(--background,white)}
 section{max-width:390px;margin:auto}article{container-type:inline-size}
 .phone{font:4cqw/1.3 Arial,sans-serif;letter-spacing:-.02em;background:var(--paper);color:var(--ink);border-radius:5cqw;overflow:hidden;padding:5.5cqw;min-height:180cqw;display:flex;flex-direction:column;position:relative;isolation:isolate}
@@ -15,30 +15,51 @@ header,footer,.row{display:flex;align-items:center;justify-content:space-between
 h1,h2,p{margin:0}h1{font-size:10cqw;line-height:.96;letter-spacing:-.075em;font-weight:950;margin:3cqw 0 5cqw}h2{font-size:6cqw;letter-spacing:-.05em;line-height:1.05}p{opacity:.79;line-height:1.45}small{font: bold 3cqw/1.3 monospace;letter-spacing:.08em;text-transform:uppercase}.b h1{font-weight:700}
 .box,.action,input{border-radius:var(--radius);background:var(--third);border:var(--line);padding:4cqw;box-shadow:var(--shadow);width:100%}.action{font-weight:bold;font-size:4.6cqw;min-height:13cqw;background:var(--ink);color:var(--paper);box-shadow:none}.b .action{background:var(--accent);color:#110e21}.plain{font-weight:bold;padding:3cqw;width:100%}.stack{display:grid;gap:3.5cqw}.grow{flex:1;min-height:4cqw}footer{margin-top:6cqw;font-size:3.5cqw;opacity:.85}footer i,.dot{display:inline-block;width:2.6cqw;height:2.6cqw;background:#23bd72;border-radius:50%;margin-right:1cqw}
 svg{display:block;width:100%}.icon{width:6cqw;height:6cqw;flex-shrink:0}.menu{text-align:left;font-size:5.5cqw;letter-spacing:-.055em;font-weight:800}.menu span{margin-left:auto}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}.tiles .menu{font-size:4.5cqw;letter-spacing:-.04em;padding:4cqw;line-height:1.2}.tiles .icon{width:8cqw;height:8cqw;color:#a6f5dc;margin-bottom:6cqw}.tiles button:nth-child(2) svg{color:#c5a6ff}.bingo{background:linear-gradient(145deg,#46299e,#7349f6 60%,#4338af);padding:0 0 5cqw;overflow:hidden;margin-bottom:3cqw}.bingo .row{padding:0 5cqw;font-size:6.5cqw}.bingo span{background:white;color:#312264;border:0}.bingo svg{margin:-2cqw 0}
+.menu > .icon{display:inline-block;vertical-align:middle;color:var(--accent);margin-right:3cqw}.play{background:linear-gradient(145deg,#46299e,#7349f6 60%,#4338af);padding:0 0 5cqw;overflow:hidden;margin-bottom:3cqw}.play .row{padding:0 5cqw;font-size:9cqw}.play span{background:white;color:#312264;border:0}.play svg{margin:-2cqw 0}
 
 .cam{height:87cqw;border-radius:var(--radius);background:linear-gradient(135deg,#827563,#322d31);display:grid;place-items:center;position:relative;margin:5cqw 0}.cam svg{width:52cqw;transform:rotate(9deg);box-shadow:2cqw 3cqw 6cqw #1118}.cam:after{content:'';position:absolute;inset:10cqw;border:1cqw solid white;border-radius:5cqw;mask:conic-gradient(at 50% 50%,transparent 30deg,black 30deg 60deg,transparent 60deg 120deg,black 120deg 150deg,transparent 150deg 210deg,black 210deg 240deg,transparent 240deg 300deg,black 300deg 330deg,transparent 330deg)}
 input{padding:3cqw;box-shadow:none;background:var(--paper);font-size:4cqw}.filters{display:flex;gap:1cqw;justify-content:space-between}.filters button{font-size:3.4cqw;padding:2cqw 1cqw;border-bottom:.65cqw solid transparent}.filters .active{border-color:var(--accent);font-weight:bold}.item{width:100%;text-align:left;min-height:15cqw;gap:3cqw}.item div:nth-child(2){flex:1;min-width:0}.item b,.item p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item p{font-size:3.5cqw}.cover{width:13cqw;height:13cqw;overflow:hidden;border-radius:1cqw}.item strong{font-size:6cqw}.chosen{outline:.8cqw solid var(--accent);outline-offset:1cqw;border-radius:1cqw}
 .stage{text-align:center;background:var(--colour);color:#12111a;border-radius:var(--radius);border:var(--line);box-shadow:var(--shadow);padding:6cqw 2cqw;margin:5cqw 0}.stage small{color:inherit}.stage h1{font-size:7.6cqw;margin:3cqw 0}.clock{margin:7cqw auto 3cqw;width:58cqw;aspect-ratio:1;border-radius:50%;background:conic-gradient(currentColor var(--pct,100%),#1112 0);display:grid;place-items:center}.clock div{width:53cqw;aspect-ratio:1;display:grid;place-content:center;background:var(--colour);border-radius:50%;font-weight:800;font-size:26cqw;letter-spacing:-.09em;padding-right:2cqw;line-height:1}.clock small{font-size:3.3cqw;margin:1cqw 0 0 2cqw}.b .stage{background:radial-gradient(circle,#ffffff15,transparent),#ffffff05;color:var(--colour)}.b .clock div{background:#16162b}
 .disc{width:73cqw;margin:3cqw auto 6cqw;position:relative}.disc svg{border-radius:50%}.outcome{animation:appear 2.3s step-end}@keyframes appear{from{opacity:0}to{opacity:1}}.spinning{animation:roll 2s cubic-bezier(.15,.55,.18,1) both}@keyframes roll{from{transform:rotate(-1080deg)}}.disc:before{content:'▼';position:absolute;top:-5cqw;left:45%;font-size:8cqw;z-index:2}.album{margin:5cqw auto;width:64cqw;border-radius:var(--radius);overflow:hidden}.stage .album{width:47cqw}.note{font-size:12px;margin:12px 0;opacity:.75}.b .hero{margin:auto 0}
+.setup{display:grid;grid-template-columns:minmax(0,1fr);gap:5cqw}
+.setup select{font-weight:bold;border:var(--line);border-radius:3cqw;background:var(--third);color-scheme:dark;padding:3cqw;min-height:11cqw;cursor:pointer;min-width:0}
+.playlist{display:grid;grid-template-columns:minmax(0,1fr);gap:2cqw;min-width:0}
+.modes,.categories{display:grid;grid-template-columns:1fr 1fr;gap:2cqw;margin-top:2cqw}
+.modes button,.categories button,.unique{border:var(--line);border-radius:3cqw;background:#ffffff06;padding:3cqw;text-align:left;font-weight:bold}
+.setup [aria-pressed=true]{border-color:var(--accent);background:#b4a1ff20;color:#d9ceff}
+.modes .icon{margin-bottom:2cqw}.modes span,.unique span{display:block;font-size:3.4cqw;font-weight:400;margin-top:1cqw;color:#dddcea}
+.categories button{display:flex;align-items:center;gap:2cqw;font-size:3.7cqw}
+.categories button:before{content:'';display:grid;place-items:center;width:4.6cqw;height:4.6cqw;border:1px solid #ffffff60;border-radius:1.4cqw}
+.categories [aria-pressed=true]:before{content:'✓';background:var(--accent);color:var(--paper)}
+.categories button:disabled{cursor:default}
+.unique{width:100%;padding:4cqw}.unique i{width:11cqw;border-radius:6cqw;background:#54556b;padding:1cqw}
+.unique i:before{content:'';display:block;width:4cqw;height:4cqw;border-radius:50%;background:white}
+.unique[aria-pressed=true] i{background:var(--accent)}.unique[aria-pressed=true] i:before{margin-left:auto}
+.timing{display:grid;gap:2cqw;border-top:var(--line);padding-top:4cqw;font-weight:bold}
+.timing select{width:45%;font-size:3.8cqw}
+.timeline{position:relative;display:flex;gap:2cqw;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#b4a1ff66 transparent;padding:1cqw 0 2cqw;font-size:3.6cqw}
+.timeline span{flex:none;white-space:nowrap;padding:1.6cqw 3cqw;border-radius:4cqw;background:#ffffff12;color:var(--colour,var(--ink))}
+.timeline span:first-child{margin-left:auto}.timeline span:last-child{margin-right:auto}
+.timeline [aria-current]{font-weight:bold;box-shadow:inset 0 0 0 1px currentColor;color:var(--colour,var(--accent))}
 @media(prefers-reduced-motion:reduce){.spinning,.outcome{animation:none}}
 </style>
 <main><nav aria-label="Compare screens"></nav><section><article data-i="0"><div id="p0" class="phone b"></div></article></section><div class="note">Interactive study · Sample accounts, scans and silent playback. Playlist edits stay in this browser when storage is available.</div></main>
 <script>
-const $=s=>document.querySelector(s), screens=['Menu','Connect','Account','Scan','Player','Build','Bingo','Spin','Guess','Reveal']
+const $=s=>document.querySelector(s), screens=['Menu','Connect','Account','Scan','Player','Build','Options','Spin','Guess','Reveal']
 const svg=(body,w=100,h=w)=>'<svg aria-hidden="true" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>'
 const icons={
 'Scan QR code':'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h1v2h2v1',
 'Build a playlist':'M3 5h12M3 10h10M3 15h6M17 11v10M12 16h10',
+'Classic':'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15h2m4 0h2',
 'Bingo mode':'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18M5 5l2 2m0-2L5 7m6 4 2 2m0-2-2 2m6 4 2 2m0-2-2 2'}
 const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
 const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const star=(x,y,r,c)=>'<path fill="'+c+'" transform="translate('+x+' '+y+') scale('+r/10+')" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10"/>'
 const logo=svg(rep(5,j=>'<rect x="'+(j*20+2)+'" y="'+[34,16,1,24,37][j]+'" width="15" rx="8" height="'+[32,68,98,52,26][j]+'" fill="currentColor"/>'))
-function orbit(i){return svg(`<defs><radialGradient id="g${i}" cx=".32" cy=".2" r=".8"><stop stop-color="#fcfafb"/><stop offset=".24" stop-color="#d5cdff"/><stop offset=".53" stop-color="#a290ff"/><stop offset=".78" stop-color="#613ad2"/><stop offset="1" stop-color="#201459"/></radialGradient></defs>
+function orbit(i,play=false){return svg(`<defs><radialGradient id="g${i}" cx=".32" cy=".2" r=".8"><stop stop-color="#fcfafb"/><stop offset=".24" stop-color="#d5cdff"/><stop offset=".53" stop-color="#a290ff"/><stop offset=".78" stop-color="#613ad2"/><stop offset="1" stop-color="#201459"/></radialGradient></defs>
 ${rep(32,j=>star((j*93)%300,(j*j*17)%173,1+j%3,'#ede5ff'))}
 <g transform="rotate(-22 150 90)">${rep(3,j=>'<ellipse cx="150" cy="90" rx="'+(116+j*14)+'" ry="'+(29+j*7)+'" fill="none" stroke="#c3aaff"/>')}
-<circle cx="150" cy="90" r="73" fill="url(#g${i})"/><circle cx="150" cy="90" r="39" fill="#f3f1ff"/><text x="150" y="110" text-anchor="middle" font-size="57" font-weight="900" fill="#36237b">7</text>
+<circle cx="150" cy="90" r="73" fill="url(#g${i})"/><circle cx="150" cy="90" r="39" fill="#f3f1ff"/>${play?'<path d="M137 68L173 90L137 112Z" fill="#36237b" transform="rotate(22 150 90)"/>':'<text x="150" y="110" text-anchor="middle" font-size="57" font-weight="900" fill="#36237b">7</text>'}
 ${rep(3,j=>'<path d="M'+(34-j*14)+' 90a'+(116+j*14)+' '+(29+j*7)+' 0 0 0 '+(232+j*28)+' 0" fill="none" stroke="#ede7ff" stroke-width="1.5"/>')}</g>
 <circle cx="46" cy="68" r="14" fill="url(#g${i})"/><circle cx="243" cy="137" r="9" fill="url(#g${i})"/>${star(230,41,20,'#a4ffdf')+star(81,143,12,'white')}`,300,180)}
 function art(j,c='#ff4827',bg='none'){return svg('<rect width="100" height="100" fill="'+bg+'"/><g fill="'+c+'">'+[
@@ -52,7 +73,7 @@ const songs=[
 const mixes={'Party starters':[0,1,2,3,4,5,6,7],'Disco fever':[1,2,4,5],'Road trip':[0,3,6,7]}
 const colours=['#ff856d','#ffdc56','#80e4ad','#7fcaff','#c0a3ff'], shades=['Coral','Yellow','Green','Blue','Violet'], cats=['Artist','Year ±3','Century','Song title']
 let db,lists=Object.entries(mixes)
-const states=[{page:'Menu',cat:0,col:1,track:0,round:1,left:30,list:0,filter:0,q:'',title:'Friday night',added:[],logged:true}]
+const states=[{page:'Menu',cat:0,col:1,track:0,round:1,left:30,duration:30,expiry:'Reveal song',classic:false,enabled:[0,1,2,3],unique:false,history:[],list:0,filter:0,q:'',title:'Friday night',added:[],logged:true}]
 const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(a,t,c='action')=>`<button class="${c}" data-a="${a}">${t}</button>`
 const cover=k=>art([2,1,0,1,2,0,2,1][k],['#ff7848','#753add','#f2d14c','#fef1d4','#164833','#fff','#103480','#cef991'][k],['#312668','#ffc4ec','#282632','#237567','#dbed95','#653fd0','#ff8761','#a03542'][k])
@@ -70,48 +91,95 @@ function results(s){
  }).join('')||'<p>No results. Try a different search.</p>'
 }
 function menu(i){
- const modes=Object.keys(icons),dest=['Scan','Build','Bingo']
- return '<small>Welcome back, Alex</small><h1>Let’s play.</h1>'+btn('Bingo',orbit(i)+'<div class="row">Bingo mode<span class="round">↗</span></div>','box menu bingo')+'<div class="tiles">'+modes.slice(0,2).map((k,j)=>btn(dest[j],icon(k)+k,'box menu')).join('')+'</div>'
+ return '<small>Welcome back, Alex</small><h1>Game night.</h1>'+btn('Options',orbit(i,true)+'<div class="row">Play<span class="round">↗</span></div>','box menu play')+btn('Build',icon('Build a playlist')+'Build a playlist','box menu')
+}
+function options(s){
+ const select=(key,items,value)=>`<select data-setting="${key}">${items.map((label,j)=>`<option value="${j}" ${j===value?'selected':''}>${safe(label)}</option>`).join('')}</select>`
+ const choice=(action,label,on,disabled=false,classes='')=>`<button class="${classes}" data-a="${action}" aria-pressed="${on}" ${disabled?'disabled':''}>${label}</button>`
+ const extra=s.classic
+ ?choice('unique','<div>Unique years<span>Use each release year only once.</span></div><i></i>',s.unique,false,'row unique')
+ :`<div><small>Categories</small><div class="categories">${cats.map((name,j)=>{
+   const on=s.enabled.includes(j)
+   return choice('category:'+j,name,on,on&&s.enabled.length===1)
+ }).join('')}</div></div>`
+ return `<h1>Game options</h1><div class="setup">
+ <label class="playlist"><small>Track source</small>${select('source',['QR code',...lists.map(([name,ids])=>name+' · '+ids.length+' tracks')],s.list+1)}</label>
+ <div><small>Game mode</small><div class="modes">
+ ${choice('bingo',icon('Bingo mode')+'Bingo<span>Mix categories</span>',!s.classic)}
+ ${choice('classic',icon('Classic')+'Classic<span>Sort by date</span>',s.classic)}
+ </div></div>${extra}
+ <div class="timing">
+ <label class="row">Timer ${select('duration',durations.map(n=>n+'s'),durations.indexOf(s.duration))}</label>
+ <label class="row">When done ${select('expiry',actions,actions.indexOf(s.expiry))}</label>
+ </div></div><div class="grow"></div>${btn('start',s.list===-1?'Scan a track →':s.classic?'Start game →':'Spin the wheel →')}`
+}
+const durations=[15,30,45,60],actions=['Reveal song','Pause song','Do nothing']
+function solution({track,cat}){
+ const [title,artist,year]=songs[track]
+ return [artist,year,year<=2000?'20th century':'21st century',title][cat]
+}
+function timeline(s,show=false){
+ const rounds=s.history.slice()
+ if(show)rounds.push(s)
+ if(!rounds.length)return ''
+ const latest=rounds[rounds.length-1]
+ if(s.classic)rounds.sort((a,b)=>songs[a.track][2]-songs[b.track][2])
+ return '<div class="timeline" role="region" tabindex="0" aria-label="Round history">'+rounds.map(round=>{
+ const [title,,year]=songs[round.track]
+ const label=s.classic?year+' · '+title:shades[round.col]+' · '+solution(round)
+ const tint=s.classic?'':` style="--colour:${colours[round.col]}"`
+ return `<span${tint}${round===latest?' aria-current="true"':''}>${safe(label)}</span>`
+ }).join('')+'</div>'
 }
 function wheel(s){
  const ring=(r,labels,fill,idx)=>labels.map((n,k)=>{
  const a=180/labels.length,x=r*Math.sin(a*Math.PI/180),y=r*Math.cos(a*Math.PI/180)
  return `<g transform="rotate(${(k-idx)*2*a} 100 100)"><path d="M100 100L${100-x} ${100-y}A${r} ${r} 0 0 1 ${100+x} ${100-y}Z" fill="${fill[k]}" stroke="#171421"/><text x="100" y="${116-r}" text-anchor="middle" font-weight="bold" font-size="9" fill="#14121c">${n}</text></g>`}).join('')
- return '<div class="disc">'+svg('<g class="spinning" style="transform-origin:center">'+ring(99,shades,colours,s.col)+'</g><g class="spinning" style="transform-origin:center;animation-duration:2.3s">'+ring(70,cats,['#fff','#e8e4ef','#fff','#e8e4ef'],s.cat)+'</g><circle cx="100" cy="100" r="20" fill="#171421"/>'+star(100,100,14,'white'),200)+'</div>'
+ return '<div class="disc">'+svg('<g class="spinning" style="transform-origin:center">'+ring(99,shades,colours,s.col)+'</g><g class="spinning" style="transform-origin:center;animation-duration:2.3s">'+(s.enabled.length===1?`<circle cx="100" cy="100" r="70" fill="white"/><text x="100" y="50" text-anchor="middle" font-weight="bold" font-size="10">${cats[s.enabled[0]]}</text>`:ring(70,s.enabled.map(k=>cats[k]),['#fff','#e8e4ef','#fff','#e8e4ef'],s.enabled.indexOf(s.cat)))+'</g><circle cx="100" cy="100" r="20" fill="#171421"/>'+star(100,100,14,'white'),200)+'</div>'
 }
 function content(s,i){
- const [title,artist,year,album]=songs[s.track], cat=cats[s.cat], list=lists[s.list],answer=[artist,year,year<=2000?'20th century':'21st century',title][s.cat]
- const round=`<small>Music bingo　/　Round ${String(s.round).padStart(2,'0')}</small>`
+ const [title,artist,year,album]=songs[s.track], cat=cats[s.cat], list=lists[s.list],answer=solution(s)
+ const round=`<small>${s.classic?'Classic':'Music bingo'}　/　Round ${String(s.round).padStart(2,'0')}</small>`
  switch(s.page){
  case 'Menu':return menu(i)
  case 'Connect':case 'Account':return '<small>Music provider</small>'+hero(i)+(s.logged?'<h1>Hi, Alex.</h1><div class="row box" style="background:var(--second)"><div><b>Alex Martin</b><p>Spotify Premium</p></div><b>✓</b></div><div class="grow"></div>'+btn('Menu','Continue →')+btn('Connect','Log out','plain'):'<h1>Pick your<br>provider.</h1><p>Connect an account to play music.</p><div class="grow"></div>'+btn('Account','Log in with Spotify')+'<p style="text-align:center;margin-top:3cqw">Spotify Premium required</p>')
- case 'Scan':return '<small>QR scanner</small><h1>Scan a track</h1><p>Fit the code inside the frame.</p><div class="cam">'+svg('<rect width="100" height="100" fill="white"/>'+rep(441,k=>((k*13+k*k*7)%23<12?'<rect x="'+(8+4*(k%21))+'" y="'+(8+4*Math.floor(k/21))+'" width="4" height="4"/>':''))+[[8,8],[64,8],[8,64]].map(([x,y])=>`<g transform="translate(${x} ${y})"><rect width="28" height="28"/><rect x="4" y="4" width="20" height="20" fill="white"/><rect x="8" y="8" width="12" height="12"/></g>`).join(''))+'</div>'+btn('resolve','Simulate scan →')
- case 'Player':return '<small>Now playing　/　Spotify</small><div class="album">'+cover(s.track)+'</div><h2>'+title+'</h2><p>'+artist+' · '+album+'</p><progress style="width:100%;margin:5cqw 0" max="243" value="'+s.elapsed+'"></progress><div class="row"><small class="elapsed"></small><small>4:03</small></div><div class="grow"></div>'+btn('toggle',s.running?'Ⅱ　Pause':'▶　Play')+btn('Scan','Scan another','plain')
+ case 'Scan':return timeline(s)+'<small>QR scanner</small><h1>Scan a track</h1><p>Fit the code inside the frame.</p><div class="cam">'+svg('<rect width="100" height="100" fill="white"/>'+rep(441,k=>((k*13+k*k*7)%23<12?'<rect x="'+(8+4*(k%21))+'" y="'+(8+4*Math.floor(k/21))+'" width="4" height="4"/>':''))+[[8,8],[64,8],[8,64]].map(([x,y])=>`<g transform="translate(${x} ${y})"><rect width="28" height="28"/><rect x="4" y="4" width="20" height="20" fill="white"/><rect x="8" y="8" width="12" height="12"/></g>`).join(''))+'</div>'+btn('resolve','Simulate scan →')+btn('Done','Finish game','plain')
+ case 'Player':return '<small>Now playing　/　Spotify</small><div class="album">'+cover(s.track)+'</div><h2>'+title+'</h2><p>'+artist+' · '+album+'</p><progress style="width:100%;margin:5cqw 0" max="243" value="'+s.elapsed+'"></progress><div class="row"><small class="elapsed"></small><small>4:03</small></div><div class="grow"></div>'+btn('toggle',s.running?'Ⅱ　Pause':'▶　Play')
  case 'Build':return `<small>Local library</small><h1>Build a playlist</h1><div class="stack"><label>Playlist name<input maxlength="60" data-input="title" value="${safe(s.title)}"></label><input aria-label="Search" data-input="q" placeholder="Search Spotify" value="${safe(s.q)}"><div class="filters">${['Songs','Albums','Artists','Playlists'].map((n,j)=>btn('filter:'+j,n,j===s.filter?'active':'')).join('')}</div><div class="results" style="max-height:62cqw;overflow:auto">${results(s)}</div></div><div class="grow"></div><p role="status">${s.error||''}</p>${btn('save','Save playlist · '+s.added.length)}`
- case 'Bingo':return '<small>Music bingo</small><h1>Pick a playlist</h1><p>30 seconds per song. Guess before the answer appears.</p><div class="stack" style="margin:7cqw 0">'+lists.map(([n,v],j)=>btn('list:'+j,row(v[0],n,v.length+' tracks',s.list===j?'✓':'○'),'row item '+(s.list===j?'chosen':''))).join('')+'</div><div class="grow"></div>'+btn('start','Spin the wheel →')
- case 'Spin':return round+'<h1>Colour &amp;<br>category</h1><div class="grow"></div>'+wheel(s)+'<p style="text-align:center"><b class="outcome">'+shades[s.col]+' · '+cat+'</b></p><div class="grow"></div>'+btn('Guess','Play round →')
+ case 'Options':return options(s)
+ case 'Spin':return round+'<h1>Colour &amp;<br>category</h1><div class="grow"></div>'+wheel(s)+'<p style="text-align:center"><b class="outcome">'+shades[s.col]+' · '+cat+'</b></p>'+timeline(s)+'<div class="grow"></div>'+btn('Guess','Play round →')
  case 'Guess':case 'Reveal':{
  const show=s.page==='Reveal'
- return round+`<div class="stage" style="--colour:${colours[s.col]}"><small>${shades[s.col]}　/　${cat}</small>${show?'<div class="album">'+cover(s.track)+'</div><h1>'+answer+'</h1><p>'+title+' · '+artist+'<br>'+year+(s.cat===1?' · Accept '+(year-3)+'–'+(year+3):'')+'</p>':'<h1>'+['Who sings it?','Which year?','Which century?','Name the song'][s.cat]+'</h1><div class="clock"><div><span>'+s.left+'</span><small>Seconds</small></div></div><b>'+(s.running?'▂ ▅ ▇ ▃ ▆ ▂　Listening':'Ⅱ　Paused')+'</b>'}</div><div class="grow"></div>`+(show?btn('next',s.queue?.length===0?'Finish game':'Next round →')+btn('Menu','End game','plain'):btn('Reveal','Reveal answer')+btn('toggle',s.running?'Ⅱ　Pause':'▶　Resume','plain'))
+ return round+`<div class="stage" style="--colour:${colours[s.col]}"><small>${s.classic?'Sort by date':shades[s.col]+'　/　'+cat}</small>${show?'<div class="album">'+cover(s.track)+'</div><h1>'+answer+'</h1><p>'+title+' · '+artist+'<br>'+year+(!s.classic&&s.cat===1?' · Accept '+(year-3)+'–'+(year+3):'')+'</p>':'<h1>'+(s.classic?'Which release year?':['Who sings it?','Which year?','Which century?','Name the song'][s.cat])+'</h1><div class="clock"><div><span>'+s.left+'</span><small>'+(s.left?'Seconds':'Time’s up')+'</small></div></div><b>'+(s.running?'▂ ▅ ▇ ▃ ▆ ▂　Listening':'Ⅱ　Paused')+'</b>'}</div>${timeline(s,show)}<div class="grow"></div>`+(show?btn('next',s.list===-1?'Scan next track →':s.queue?.length===0?'Finish game':'Next round →')+(s.list===-1?btn('Done','Finish game','plain'):'')+btn('Menu','End game','plain'):btn('Reveal','Reveal answer')+btn('toggle',s.running?'Ⅱ　Pause':'▶　Resume','plain'))
  }
- case 'Done':return hero(i)+'<h1>That’s a wrap!</h1><p>'+s.round+(s.round===1?' round':' rounds')+' played.</p>'+(s.round<list[1].length?'<p>Remaining tracks would repeat the last artist.</p>':'')+'<div class="grow"></div>'+btn('start','Play again')+btn('Menu','Main menu','plain')
+ case 'Done':return hero(i)+'<h1>That’s a wrap!</h1><p>'+s.round+(s.round===1?' round':' rounds')+' played.</p>'+(list&&s.round<s.total?'<p>Remaining tracks would repeat the last artist.</p>':'')+'<div class="grow"></div>'+btn('start','Play again')+btn('Menu','Main menu','plain')
  }}
 function draw(i){
- const s=states[i], home=s.page==='Menu', back=({Player:'Scan',Spin:'Bingo',Guess:'Bingo',Reveal:'Bingo'})[s.page]||'Menu'
+ const s=states[i], home=s.page==='Menu', back=({Player:'Menu',Scan:'Options',Spin:'Options',Guess:'Options',Reveal:'Options'})[s.page]||'Menu'
  const brand='<div class="brand">'+logo+'Music Party</div>'
  const head=home||!s.logged?brand:btn(back,'←','').replace('<button','<button aria-label="Back"')+brand
  const foot=home?'<div class="grow"></div><footer><span><i></i> Spotify</span>'+btn('Account','Alex Martin ↗','')+'</footer>':''
  const el=$('#p'+i)
  el.innerHTML='<header>'+head+(home?btn('Account','AM',''):'')+'</header>'+content(s,i)+foot
+ const row=el.querySelector('.timeline')
+ if(row){
+ const latest=row.querySelector('[aria-current]')
+ row.scrollLeft=latest.offsetLeft+latest.offsetWidth/2-row.clientWidth/2
+ }
  tick(i)
 }
 function tick(i){
  const s=states[i],el=$('#p'+i)
  if(s.page==='Guess'){
  const n=s.running?Math.max(0,Math.ceil((s.end-Date.now())/1000)):s.left
- if(n<=0)return go(i,'Reveal')
+ if(n<=0&&s.left>0){
+ if(s.expiry==='Reveal song')return go(i,'Reveal')
+ s.left=0
+ if(s.expiry==='Pause song')s.running=false
+ return draw(i)
+ }
  const clock=el.querySelector('.clock')
- clock.style.setProperty('--pct',n/30*100+'%')
+ clock.style.setProperty('--pct',n/s.duration*100+'%')
  clock.querySelector('span').textContent=n
  }else if(s.page==='Player'){
  const n=s.running?Math.min(243,Math.floor((Date.now()-s.zero)/1000)):s.elapsed
@@ -122,7 +190,7 @@ function tick(i){
 function go(i,page){
  const s=states[i]
  s.page=page;s.logged=page!=='Connect';s.running=['Guess','Player'].includes(page)
- if(page==='Guess'){s.left=30;s.end=Date.now()+30000}
+ if(page==='Guess'){s.left=s.duration;s.end=Date.now()+s.duration*1000}
  if(page==='Player'){s.elapsed=0;s.zero=Date.now();s.track=0}
  draw(i)
 }
@@ -140,13 +208,32 @@ function shuffle(ids){
  const pool=buckets[prev]
  out.push(pool.splice(random(pool.length),1)[0])
  }}
+function deal(i,track){
+ const s=states[i]
+ s.track=track;s.round++
+ if(s.classic){s.cat=1;s.col=4;return go(i,'Guess')}
+ const available=s.enabled.filter(k=>s.round===1||k!==s.cat||s.enabled.length===1)
+ s.cat=available[random(available.length)]
+ s.col=s.round===1?random(5):(s.col+1+random(4))%5
+ return go(i,'Spin')
+}
 function act(i,a){
  const s=states[i], [cmd,v]=a.split(':')
  s.error=''
  switch(cmd){
- case 'resolve':return go(i,'Player')
+ case 'resolve':{
+ const used=s.history.map(round=>songs[round.track][2])
+ const candidates=songs.map((_,j)=>j).filter(j=>!s.classic||!s.unique||!used.includes(songs[j][2]))
+ if(!candidates.length)return go(i,'Done')
+ return deal(i,candidates[random(candidates.length)])
+ }
  case 'filter':s.filter=+v;s.q='';break
- case 'list':s.list=+v;break
+ case 'classic':case 'bingo':s.classic=cmd==='classic';break
+ case 'unique':s.unique=!s.unique;break
+ case 'category':
+ if(!s.enabled.includes(+v))s.enabled.push(+v)
+ else if(s.enabled.length>1)s.enabled=s.enabled.filter(k=>k!==+v)
+ break
  case 'add':{
  const ids=v.split(',').map(Number)
  s.added=ids.every(k=>s.added.includes(k))?s.added.filter(k=>!ids.includes(k)):[...new Set([...s.added,...ids])]
@@ -161,18 +248,36 @@ function act(i,a){
  if(db)db.transaction('lists','readwrite').objectStore('lists').put(entry,n)
  else temporary()
  s.title='';s.added=[];s.q=''
- states.forEach((other,k)=>{if(other.page==='Bingo')draw(k)})
- return go(i,'Bingo')}
- case 'start':s.queue=shuffle(lists[s.list][1]);s.round=0
+ states.forEach((other,k)=>{if(other.page==='Options')draw(k)})
+ return go(i,'Options')}
+ case 'start':{
+ s.history=[];s.round=0;s.queue=null
+ if(s.list===-1)return go(i,'Scan')
+ let ids=lists[s.list][1]
+ if(s.classic&&s.unique){
+ const years=new Map()
+ for(const id of ids){
+ const year=songs[id][2]
+ if(!years.has(year)||Math.random()<.5)years.set(year,id)
+ }
+ ids=[...years.values()]
+ }
+ s.history=[];s.total=ids.length;s.queue=shuffle(ids);s.round=0
+ }
+ // Fall through to deal the first round.
  case 'next':
+ if(s.list===-1){
+ s.history.push({track:s.track,col:s.col,cat:s.cat})
+ return go(i,'Scan')
+ }
  if(!s.queue)s.queue=shuffle(lists[s.list][1].filter(k=>songs[k][1]!==songs[s.track][1]))
  if(!s.queue.length)return go(i,'Done')
- s.track=s.queue.shift();s.round++
- s.col=s.round===1?random(5):(s.col+1+random(4))%5;s.cat=s.round===1?random(4):(s.cat+1+random(3))%4
- return go(i,'Spin')
+ if(s.round)s.history.push({track:s.track,col:s.col,cat:s.cat})
+ return deal(i,s.queue.shift())
  case 'toggle':
  if(s.page==='Guess'){
- if(s.running){s.remaining=s.end-Date.now();s.left=Math.ceil(s.remaining/1000)}
+ if(!s.left){s.running=!s.running;break}
+ if(s.running){s.remaining=s.end-Date.now();if(s.remaining<=0)return tick(i);s.left=Math.ceil(s.remaining/1000)}
  else s.end=Date.now()+s.remaining
  }else if(s.running)s.elapsed=Math.floor((Date.now()-s.zero)/1000)
  else s.zero=Date.now()-(s.elapsed%243)*1000
@@ -186,11 +291,24 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
  const a=b.dataset.a
  document.querySelectorAll('nav button').forEach(t=>t.classList.toggle('on',b===t))
- if(b.closest('nav'))return states.forEach((s,i)=>go(i,a))
+ if(b.closest('nav'))return states.forEach((s,i)=>{
+ if(a==='Scan'){s.list=-1;return act(i,'start')}
+ if(a==='Spin'){s.classic=false;s.cat=s.enabled[0]}
+ if(a==='Guess'||a==='Reveal')s.cat=s.classic?1:s.enabled.includes(s.cat)?s.cat:s.enabled[0]
+ go(i,a)
+ })
  const i=+b.closest('article').dataset.i
  act(i,a)
 })
+document.addEventListener('change',e=>{
+ const key=e.target.dataset.setting
+ if(!key)return
+ const s=states[+e.target.closest('article').dataset.i],j=+e.target.value
+ if(key==='source'){s.list=j-1;draw(+e.target.closest('article').dataset.i);return}
+ s[key]=key==='duration'?durations[j]:key==='expiry'?actions[j]:j
+})
 document.addEventListener('input',e=>{
+ if(!e.target.dataset.input)return
  const i=+e.target.closest('article').dataset.i,key=e.target.dataset.input
  states[i][key]=e.target.value
  if(key==='q')$('#p'+i+' .results').innerHTML=results(states[i])
@@ -208,7 +326,7 @@ try{
  db=req.result;db.onerror=temporary
  db.transaction('lists').objectStore('lists').getAll().onsuccess=e=>{
  lists.push(...e.target.result)
- states.forEach((s,i)=>{if(s.page==='Bingo')draw(i)})
+ states.forEach((s,i)=>{if(s.page==='Options')draw(i)})
  }}
 }catch{temporary()}
 </script></html>
