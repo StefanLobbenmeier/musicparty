@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Party · Icon concepts</title>
+<style>
+body{margin:0;font:14px var(--font-sans,system-ui);color:var(--foreground,#302d43)}
+main{max-width:780px;margin:auto;text-align:center}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+article{min-width:0;padding:16px 0}
+svg{display:block}
+.hero{width:82%;max-width:184px;height:auto;margin:auto;border-radius:23%}
+h3{margin:16px 0 0;font-size:15px}
+small{display:block;font-size:12px;opacity:.72;margin-top:5px}
+.strip{padding:16px;border-radius:var(--radius,14px);margin-top:12px;align-items:center}
+.dark{background:linear-gradient(120deg,#17182c,#433969);color:white}
+.light{background:#e5e3ef;color:#242239}
+.strip svg{margin:auto;border-radius:23%}
+.circle svg{border-radius:50%}
+footer{display:flex;justify-content:center;gap:8px;margin-top:6px}
+button{color:inherit;background:transparent;font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--border,#aaa);border-radius:20px;padding:7px 13px}
+button[aria-pressed=true]{background:#b4a1ff;color:#100e26;border-color:transparent}
+@media(max-width:480px){h3{font-size:12px}small{font-size:10px}.hero{width:94%}section{gap:4px}}
+</style>
+<svg width="0" height="0" aria-hidden="true"><defs>
+<radialGradient id="sky"><stop stop-color="#422d83"/><stop offset="1" stop-color="#101226"/></radialGradient>
+<radialGradient id="ball" cx=".28" cy=".18" r=".84"><stop stop-color="#f2edff"/><stop offset=".37" stop-color="#c5b4ff"/><stop offset=".77" stop-color="#9067fa"/><stop offset="1" stop-color="#5536b6"/></radialGradient>
+<linearGradient id="lilac" x2=".35" y2="1"><stop stop-color="#dfd5ff"/><stop offset="1" stop-color="#a286ff"/></linearGradient>
+<linearGradient id="disc" x2=".9" y2="1"><stop stop-color="#14102b"/><stop offset=".36" stop-color="#393452"/><stop offset=".52" stop-color="#18142d"/><stop offset="1" stop-color="#0e1020"/></linearGradient>
+<path id="star" d="M0 -16 Q2 -2 14 0 Q2 2 0 16 Q-2 2 -14 0 Q-2 -2 0 -16"/>
+<symbol id="a" viewBox="0 0 200 200">
+<path fill="url(#sky)" d="M0 0H200V200H0Z"/>
+<g transform="rotate(-23 100 104)">
+<ellipse cx="100" cy="104" rx="86" ry="21" stroke="#b6a6ff" stroke-width="6" fill="none"/>
+<circle cx="100" cy="104" r="60" fill="url(#ball)"/>
+<path d="M14 104a86 21 0 0 0 172 0" fill="none" stroke="#faf7ff" stroke-width="6"/>
+</g>
+<path fill="#191433" d="M97 68q0-5 5-6l24-4v15l-16 3v26c0 18-31 22-31 5q0-13 18-13Z"/>
+<use href="#star" transform="translate(149 42) scale(.8)" fill="#9dffe2"/>
+<use href="#star" transform="translate(53 161) scale(.55)" fill="#9dffe2"/>
+</symbol>
+<symbol id="b" viewBox="0 0 200 200">
+<path fill="url(#lilac)" d="M0 0H200V200H0Z"/>
+<circle cx="96" cy="105" r="66" fill="url(#disc)"/>
+<g fill="none" stroke="#c9bbff" stroke-opacity=".37" stroke-width="3" stroke-linecap="round">
+<path d="M43 105a53 53 0 0 1 53-53M53 105a43 43 0 0 1 43-43M149 105a53 53 0 0 1-53 53M139 105a43 43 0 0 1-43 43"/>
+</g>
+<circle cx="96" cy="105" r="27" fill="#ff896f"/>
+<circle cx="96" cy="105" r="7" fill="#151329"/>
+<use href="#star" transform="translate(145 57) scale(2.05)" fill="#fff9df" stroke="#bca6ff" stroke-width="2.5" stroke-linejoin="round"/>
+</symbol>
+<symbol id="c" viewBox="0 0 200 200">
+<path fill="#101224" d="M0 0H200V200H0Z"/>
+<g fill="none" stroke-width="21" stroke-linecap="round">
+<path stroke="#ff856d" d="M44 97v32"/>
+<path stroke="#ffdc56" d="M72 69v72"/>
+<path stroke="#80e4ad" d="M100 97v22"/>
+<path stroke="#7fcaff" d="M128 69v72"/>
+<path stroke="#c0a3ff" d="M156 97v32"/>
+</g>
+<use href="#star" transform="translate(100 50) scale(.93)" fill="#faf7ff"/>
+</symbol>
+</defs></svg>
+<main>
+<section id="large"></section>
+<footer><button aria-pressed="true">Rounded</button><button aria-pressed="false">Circle</button></footer>
+<section class="strip dark" id="home"></section>
+<section class="strip light" id="mini"></section>
+</main>
+<script>
+for(const [id,title] of [['a','Orbit Note'],['b','Star Vinyl'],['c','Party Pulse']]){
+ const icon=(size,cls='')=>`<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 200 200" aria-label="${title}"><use href="#${id}"/></svg>`
+ document.querySelector('#large').insertAdjacentHTML('beforeend',`<article>${icon(184,'hero')}<h3>${id.toUpperCase()} · ${title}</h3></article>`)
+ document.querySelector('#home').insertAdjacentHTML('beforeend',`<div>${icon(60)}<small>Music Party</small></div>`)
+ document.querySelector('#mini').insertAdjacentHTML('beforeend',`<div style="display:flex;align-items:center;justify-content:center;gap:14px">${icon(32)}${icon(16)}</div>`)
+}
+const buttons=document.querySelectorAll('button')
+buttons.forEach((b,i)=>b.onclick=()=>{
+ document.querySelector('main').classList.toggle('circle',i===1)
+ buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
+})
+</script></html>

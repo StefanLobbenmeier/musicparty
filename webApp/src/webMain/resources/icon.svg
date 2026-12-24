@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 200 200">
+  <title>Music Party · Party Pulse</title>
+  <rect width="200" height="200" fill="#101224"/>
+  <g fill="none" stroke-width="21" stroke-linecap="round">
+    <path stroke="#ff856d" d="M44 92v32"/>
+    <path stroke="#ffdc56" d="M72 64v72"/>
+    <path stroke="#80e4ad" d="M100 92v22"/>
+    <path stroke="#7fcaff" d="M128 64v72"/>
+    <path stroke="#c0a3ff" d="M156 92v32"/>
+  </g>
+</svg>
