@@ -7,6 +7,9 @@ import kotlin.random.Random
 data class Artist(val id: String, val name: String)
 
 @Serializable
+data class Recording(val id: String, val firstReleaseDate: String? = null)
+
+@Serializable
 data class Song(
     val id: String,
     val title: String,
@@ -15,9 +18,11 @@ data class Song(
     val duration: Int = 0,
     val year: Int? = null,
     val provider: String = "spotify",
+    val recording: Recording? = null,
 ) {
     val key get() = "$provider:$id"
     val credits get() = artists.joinToString { it.name }
+    val releaseYear get() = recording?.firstReleaseDate?.substringBefore('-')?.toIntOrNull() ?: year
 }
 
 @Serializable
@@ -39,6 +44,7 @@ enum class Filter(val kind: String) {
 interface PartyServices {
     suspend fun account(): String
     suspend fun resolve(id: String): Song?
+    suspend fun resolveForBingo(ids: List<String>): List<Song> = ids.mapNotNull { resolve(it) }
     suspend fun search(filter: Filter, query: String): List<Match>
     suspend fun expand(filter: Filter, match: Match): List<Song>
     suspend fun playlists(): List<Playlist>
@@ -78,9 +84,9 @@ enum class Category(val prompt: String) {
     fun answer(song: de.musicparty.Song) = when (this) {
         Artist -> song.credits
         Song -> song.title
-        Year -> song.year.toString()
+        Year -> song.releaseYear.toString()
         Century -> {
-            val number = (requireNotNull(song.year) - 1) / 100 + 1
+            val number = (requireNotNull(song.releaseYear) - 1) / 100 + 1
             val suffix = when {
                 number % 100 in 11..13 -> "th"
                 number % 10 == 1 -> "st"
@@ -103,7 +109,7 @@ data class Round(
 
     companion object {
         internal fun eligible(song: Song, enabled: Set<Category>) = Category.entries.filter {
-            it in enabled && (song.year != null || it == Category.Artist || it == Category.Song)
+            it in enabled && (song.releaseYear != null || it == Category.Artist || it == Category.Song)
         }
 
         fun draw(

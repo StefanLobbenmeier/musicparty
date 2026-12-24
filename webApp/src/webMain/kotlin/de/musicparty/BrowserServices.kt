@@ -45,6 +45,8 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
 
     override suspend fun account() = request<String>("account")
     override suspend fun resolve(id: String) = request<Song?>("resolve", id)
+    override suspend fun resolveForBingo(ids: List<String>) =
+        request<List<Song>>("resolveForBingo", ids.joinToString(","))
     override suspend fun search(filter: Filter, query: String) = request<List<Match>>("search", query, filter.kind)
     override suspend fun expand(filter: Filter, match: Match) =
         request<List<Song>>("expand", match.id, filter.kind, match.title).distinctBy { it.key }

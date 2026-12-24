@@ -45,6 +45,15 @@ class PartyTest {
     }
 
     @Test
+    fun yearAndCenturyUseTheFirstReleaseDateWhenAvailable() {
+        val track = song(1, 1, 2001).copy(recording = Recording("recording", "1982-11-30"))
+        assertEquals("1982", Category.Year.answer(track))
+        assertEquals("20th century", Category.Century.answer(track))
+        assertEquals(2001, track.copy(recording = Recording("recording")).releaseYear)
+        assertEquals(listOf(Category.Year), Round.eligible(track.copy(year = null), setOf(Category.Year)))
+    }
+
+    @Test
     fun orderedDraftUsesProviderAndTrackIdentity() {
         val track = song(1,1)
         val alternate = track.copy(provider = "another")

@@ -1,6 +1,6 @@
 package de.musicparty
 
-private const val BatchSize = 5
+private const val BatchSize = 50
 
 internal class BingoQueue(tracks: List<Song>, providerId: String) {
     private val pending = tracks.filter { it.provider == providerId }.distinctBy { it.key }.let { candidates ->
@@ -20,7 +20,7 @@ internal class BingoQueue(tracks: List<Song>, providerId: String) {
 
     suspend fun next(
         previous: Song?,
-        resolve: suspend (String) -> Song?,
+        resolve: suspend (List<String>) -> List<Song>,
         accepts: (Song) -> Boolean = { true },
     ): Song? {
         ready.removeAll { !accepts(it) }
@@ -29,7 +29,7 @@ internal class BingoQueue(tracks: List<Song>, providerId: String) {
             if (next >= 0) return ready.removeAt(next)
 
             val end = minOf(checked + BatchSize, pending.size)
-            val available = pending.subList(checked, end).mapNotNull { resolve(it.id) }
+            val available = resolve(pending.subList(checked, end).map { it.id })
             ready += available.filter { accepts(it) && resolvedKeys.add(it.key) }
             checked = end
         }

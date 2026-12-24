@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
@@ -76,8 +77,8 @@ internal fun ColumnScope.Bingo(
     }
 
     fun rejection(song: Song): String? = when {
-        classic && song.year == null -> "This track has no release year. Try another track."
-        classic && uniqueYears && history.any { it.song.year == song.year } ->
+        classic && song.releaseYear == null -> "This track has no release year. Try another track."
+        classic && uniqueYears && history.any { it.song.releaseYear == song.releaseYear } ->
             "This release year has already been played. Try another track."
         !classic && Round.eligible(song, enabled).isEmpty() ->
             "This track doesn’t fit the enabled categories. Try another track."
@@ -108,11 +109,11 @@ internal fun ColumnScope.Bingo(
         }
         val tracks = requireNotNull(queue)
         checking = true
-        message = "Checking availability…"
+        message = "Loading tracks and release dates…"
         availabilityCheck = scope.launch {
             try {
                 attempt({ message = it }) {
-                    val song = tracks.next(round?.song, services::resolve) { rejection(it) == null }
+                    val song = tracks.next(round?.song, services::resolveForBingo) { rejection(it) == null }
                     message = ""
                     if (song != null) deal(song)
                     else if (history.isEmpty()) message = "No playable tracks for these options."
@@ -274,8 +275,10 @@ internal fun ColumnScope.Bingo(
         } else {
             Cover(services, song.artwork, Modifier.fillMaxWidth(.62f))
             Text("${song.title} · ${song.credits}", textAlign = TextAlign.Center)
-            song.year?.let {
-                Text(if (!classic && current.category == Category.Year) "$it · Accept ${it - 3}–${it + 3}" else "$it", color = Mist)
+            ReleaseDetails(current)
+            if (!classic && current.category == Category.Year) {
+                val year = requireNotNull(song.releaseYear)
+                Text("Accept ${year - 3}–${year + 3}", color = Mist)
             }
         }
     }
@@ -296,6 +299,33 @@ internal fun ColumnScope.Bingo(
             Action("Finish game") { stage = Stage.Done }
         }
         Action("End game", plain = true, click = menu)
+    }
+}
+
+@Composable
+private fun ReleaseDetails(round: Round) {
+    val song = round.song
+    val recording = song.recording
+    val firstRelease = recording?.firstReleaseDate
+    val label = when {
+        firstRelease != null -> firstRelease
+        song.year != null -> "${song.year} · Spotify"
+        else -> "Release date unavailable"
+    }
+    var expanded by remember(round) { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    TextButton(onClick = { expanded = !expanded }) {
+        Text("$label ${if (expanded) "▴" else "▾"}")
+    }
+    if (expanded) {
+        Text("Spotify album year · ${song.year ?: "Unavailable"}", color = Mist)
+        if (recording != null) {
+            TextButton(onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${recording.id}") }) {
+                Text("Open MusicBrainz recording")
+            }
+        } else {
+            Text("No MusicBrainz recording available", color = Mist)
+        }
     }
 }
 
@@ -324,14 +354,14 @@ private fun GameDropdown(label: String, value: String, options: List<String>, en
 @Composable
 private fun RoundHistory(history: List<Round>, classic: Boolean) {
     if (history.isEmpty()) return
-    val entries = if (classic) history.sortedBy { it.song.year } else history
+    val entries = if (classic) history.sortedBy { it.song.releaseYear } else history
     val latest = entries.indexOfFirst { it === history.last() }
     val scroll = rememberLazyListState(initialFirstVisibleItemIndex = latest)
     LaunchedEffect(history.size) { scroll.scrollToItem(latest) }
     LazyRow(Modifier.fillMaxWidth(), state = scroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(entries) { index, round ->
             val tint = if (classic) Accent else Color(round.shade.hex)
-            val label = if (classic) "${round.song.year} · ${round.song.title}"
+            val label = if (classic) "${round.song.releaseYear} · ${round.song.title}"
                 else "${round.shade} · ${round.category.answer(round.song)}"
             Text(label, Modifier.clip(CircleShape).background(Panel)
                 .border(1.dp, if (index == latest) tint else Line, CircleShape)
