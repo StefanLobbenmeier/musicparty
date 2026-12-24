@@ -71,7 +71,7 @@ function hero(i){return '<div class="hero">'+orbit(i)+'</div>'}
 const songs=[
 ['Midnight City','M83',2011,'Hurry Up, We’re Dreaming'],['Dancing Queen','ABBA',1976,'Arrival'],['One More Time','Daft Punk',2000,'Discovery'],['Dreams','Fleetwood Mac',1977,'Rumours'],['Super Trouper','ABBA',1980,'Super Trouper'],['Digital Love','Daft Punk',2001,'Discovery'],['Levitating','Dua Lipa',2020,'Future Nostalgia'],['Go Your Own Way','Fleetwood Mac',1976,'Rumours']]
 const mixes={'Party starters':[0,1,2,3,4,5,6,7],'Disco fever':[1,2,4,5],'Road trip':[0,3,6,7]}
-const colours=['#ff856d','#ffdc56','#80e4ad','#7fcaff','#c0a3ff'], shades=['Coral','Yellow','Green','Blue','Violet'], cats=['Artist','Year ±3','Century','Song title']
+const colours=['#ff856d','#ffdc56','#80e4ad','#7fcaff','#c0a3ff'], shades=['Coral','Yellow','Green','Blue','Violet'], cats=['Artist','Year ±3','Decade','Song title']
 let db,lists=Object.entries(mixes)
 const states=[{page:'Menu',cat:0,col:1,track:0,round:1,left:30,duration:30,expiry:'Reveal song',classic:false,enabled:[0,1,2,3],unique:false,history:[],list:0,filter:0,q:'',title:'Friday night',added:[],logged:true}]
 const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -116,7 +116,7 @@ function options(s){
 const durations=[15,30,45,60],actions=['Reveal song','Pause song','Do nothing']
 function solution({track,cat}){
  const [title,artist,year]=songs[track]
- return [artist,year,year<=2000?'20th century':'21st century',title][cat]
+ return [artist,year,Math.floor(year/10)*10+'s',title][cat]
 }
 function timeline(s,show=false){
  const rounds=s.history.slice()
@@ -150,7 +150,7 @@ function content(s,i){
  case 'Spin':return round+'<h1>Colour &amp;<br>category</h1><div class="grow"></div>'+wheel(s)+'<p style="text-align:center"><b class="outcome">'+shades[s.col]+' · '+cat+'</b></p>'+timeline(s)+'<div class="grow"></div>'+btn('Guess','Play round →')
  case 'Guess':case 'Reveal':{
  const show=s.page==='Reveal'
- return round+`<div class="stage" style="--colour:${colours[s.col]}"><small>${s.classic?'Sort by date':shades[s.col]+'　/　'+cat}</small>${show?'<div class="album">'+cover(s.track)+'</div><h1>'+answer+'</h1><p>'+title+' · '+artist+'<br>'+year+(!s.classic&&s.cat===1?' · Accept '+(year-3)+'–'+(year+3):'')+'</p>':'<h1>'+(s.classic?'Which release year?':['Who sings it?','Which year?','Which century?','Name the song'][s.cat])+'</h1><div class="clock"><div><span>'+s.left+'</span><small>'+(s.left?'Seconds':'Time’s up')+'</small></div></div><b>'+(s.running?'▂ ▅ ▇ ▃ ▆ ▂　Listening':'Ⅱ　Paused')+'</b>'}</div>${timeline(s,show)}<div class="grow"></div>`+(show?btn('next',s.list===-1?'Scan next track →':s.queue?.length===0?'Finish game':'Next round →')+(s.list===-1?btn('Done','Finish game','plain'):'')+btn('Menu','End game','plain'):btn('Reveal','Reveal answer')+btn('toggle',s.running?'Ⅱ　Pause':'▶　Resume','plain'))
+ return round+`<div class="stage" style="--colour:${colours[s.col]}"><small>${s.classic?'Sort by date':shades[s.col]+'　/　'+cat}</small>${show?'<div class="album">'+cover(s.track)+'</div><h1>'+answer+'</h1><p>'+title+' · '+artist+'<br>'+year+(!s.classic&&s.cat===1?' · Accept '+(year-3)+'–'+(year+3):'')+'</p>':'<h1>'+(s.classic?'Which release year?':['Who sings it?','Which year?','Which decade?','Name the song'][s.cat])+'</h1><div class="clock"><div><span>'+s.left+'</span><small>'+(s.left?'Seconds':'Time’s up')+'</small></div></div><b>'+(s.running?'▂ ▅ ▇ ▃ ▆ ▂　Listening':'Ⅱ　Paused')+'</b>'}</div>${timeline(s,show)}<div class="grow"></div>`+(show?btn('next',s.list===-1?'Scan next track →':s.queue?.length===0?'Finish game':'Next round →')+(s.list===-1?btn('Done','Finish game','plain'):'')+btn('Menu','End game','plain'):btn('Reveal','Reveal answer')+btn('toggle',s.running?'Ⅱ　Pause':'▶　Resume','plain'))
  }
  case 'Done':return hero(i)+'<h1>That’s a wrap!</h1><p>'+s.round+(s.round===1?' round':' rounds')+' played.</p>'+(list&&s.round<s.total?'<p>Remaining tracks would repeat the last artist.</p>':'')+'<div class="grow"></div>'+btn('start','Play again')+btn('Menu','Main menu','plain')
  }}

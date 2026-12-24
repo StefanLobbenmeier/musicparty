@@ -43,7 +43,7 @@ Save a nonempty selection with a trimmed, unique name to IndexedDB. Store a stab
 | --- | --- |
 | Who sings it? | Show the performing artist credits. Accept the primary artist. |
 | Which year? | Show the release year and inclusive ±3 range. For 2011 accept 2008–2014. |
-| Which century? | Use calendar centuries. 2000 is the 20th century and 2001 is the 21st. |
+| Which decade? | Show the decade of the release year. For 2000–2009, show 2000s. |
 | Name the song | Show the track title. |
 
 The host judges guesses verbally. No automatic scoring or player registration is assumed.

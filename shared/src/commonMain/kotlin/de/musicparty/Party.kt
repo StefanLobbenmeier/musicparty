@@ -80,22 +80,15 @@ enum class Shade(val hex: Long) {
 }
 
 enum class Category(val prompt: String) {
-    Artist("Who sings it?"), Year("Which year?"), Century("Which century?"), Song("Name the song");
+    Artist("Who sings it?"), Year("Which year?"), Decade("Which decade?"), Song("Name the song");
 
     fun answer(song: de.musicparty.Song) = when (this) {
         Artist -> song.credits
         Song -> song.title
         Year -> song.releaseYear.toString()
-        Century -> {
-            val number = (requireNotNull(song.releaseYear) - 1) / 100 + 1
-            val suffix = when {
-                number % 100 in 11..13 -> "th"
-                number % 10 == 1 -> "st"
-                number % 10 == 2 -> "nd"
-                number % 10 == 3 -> "rd"
-                else -> "th"
-            }
-            "$number$suffix century"
+        Decade -> {
+            val startYear = requireNotNull(song.releaseYear) / 10 * 10
+            "${startYear}s"
         }
     }
 }
