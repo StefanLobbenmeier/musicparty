@@ -25,8 +25,11 @@ a loopback IP literal for local HTTP redirects.
 3. Choose **Log in with Spotify** and then **Continue**. Music Party uses PKCE and remembers the Spotify session
    across restarts in the same browser profile or installed app.
    Log out from the account screen. Saved playlists stay in IndexedDB for the current browser profile and origin.
-4. Choose **Scan QR code** to open a camera or paste a Spotify track link. The scanner uses the locally bundled
-   jsQR decoder. Camera access requires HTTPS or a loopback origin. You can also open a playback URL directly,
+4. Choose **Scan QR code** to scan a Spotify track link or a supported German Hitster card. You can also paste
+   either link. Supported Hitster editions are Original, Summer Party, Guilty Pleasures, Bingo, Movies & TV
+   Soundtracks, Celebration, and Rock. Hitster lookup requires Spotify API access to the edition's playlist.
+   The scanner uses the locally bundled jsQR decoder. Camera access requires HTTPS or a loopback origin.
+   You can also open a playback URL directly,
    for example [a track link](http://127.0.0.1:8080/play/spotify/3Fcfwhm8oRrBvBZ8KGhtea).
    After login, the app returns to the requested track. If the browser blocks autoplay, press **Play**.
 5. In **Build a playlist**, search Spotify, review tracks and save the selection with a unique name. Spotify

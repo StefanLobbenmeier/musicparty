@@ -53,7 +53,7 @@ interface PartyServices {
     fun rememberDraft(draft: Draft?)
     fun restoreDraft(): Draft?
     fun camera(frame: (String) -> Unit, code: (String) -> Unit, failed: (String) -> Unit): () -> Unit
-    fun scannedId(value: String): String?
+    suspend fun resolveScannedTrack(value: String): Song?
     fun reducedMotion(): Boolean
     suspend fun artwork(url: String): String
 }
