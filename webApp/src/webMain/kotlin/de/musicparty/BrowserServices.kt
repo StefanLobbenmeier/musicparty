@@ -23,7 +23,10 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
     private suspend inline fun <reified T> request(
         operation: String, value: String = "", kind: String = "", name: String = "",
     ): T {
-        val token = if (operation == "library" || operation == "artwork") "" else provider.accessToken()
+        val token = when (operation) {
+            "library", "artwork", "recordingForTrack" -> ""
+            else -> provider.accessToken()
+        }
         val data = suspendCancellableCoroutine<String> { continuation ->
             MusicPartyBrowser.request(token, operation, kind, value, name) { result, error ->
                 if (continuation.isActive) {
@@ -47,6 +50,7 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
     override suspend fun resolve(id: String) = request<Song?>("resolve", id)
     override suspend fun resolveForBingo(ids: List<String>) =
         request<List<Song>>("resolveForBingo", ids.joinToString(","))
+    override suspend fun recordingForTrack(id: String) = request<Recording?>("recordingForTrack", id)
     override suspend fun search(filter: Filter, query: String) = request<List<Match>>("search", query, filter.kind)
     override suspend fun expand(filter: Filter, match: Match) =
         request<List<Song>>("expand", match.id, filter.kind, match.title).distinctBy { it.key }

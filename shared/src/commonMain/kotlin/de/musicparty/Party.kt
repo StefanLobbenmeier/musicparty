@@ -45,6 +45,7 @@ interface PartyServices {
     suspend fun account(): String
     suspend fun resolve(id: String): Song?
     suspend fun resolveForBingo(ids: List<String>): List<Song> = ids.mapNotNull { resolve(it) }
+    suspend fun recordingForTrack(id: String): Recording? = null
     suspend fun search(filter: Filter, query: String): List<Match>
     suspend fun expand(filter: Filter, match: Match): List<Song>
     suspend fun playlists(): List<Playlist>
