@@ -14,7 +14,13 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Scanner(services: PartyServices, pending: (String?) -> Unit, connected: () -> Boolean, play: (Song) -> Unit) {
+internal fun Scanner(
+    services: PartyServices,
+    pending: (String?) -> Unit,
+    connected: () -> Boolean,
+    activatePlayback: () -> Unit,
+    play: (Song) -> Unit,
+) {
     var frame by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -71,7 +77,10 @@ internal fun Scanner(services: PartyServices, pending: (String?) -> Unit, connec
     OutlinedTextField(link, { link = it }, label = { Text("Paste a track link") },
         singleLine = true, shape = Corners, modifier = Modifier.fillMaxWidth())
     Action(if (link.isBlank() && lastCode.isNotEmpty()) "Retry" else "Open track",
-        !busy && (link.isNotBlank() || lastCode.isNotEmpty())) { lookup(link.ifBlank { lastCode }) }
+        !busy && (link.isNotBlank() || lastCode.isNotEmpty())) {
+        activatePlayback()
+        lookup(link.ifBlank { lastCode })
+    }
 }
 
 private fun time(ms: Int) = "${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}"

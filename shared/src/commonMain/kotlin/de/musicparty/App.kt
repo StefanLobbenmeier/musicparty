@@ -34,6 +34,7 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
         else -> home
     }
     fun go(next: Page) {
+        if (next == Page.Scan) provider.activatePlayback()
         home = next
         pendingScan = null
         if (route != AppRoute.Home) navigate(AppRoute.Home)
@@ -103,10 +104,10 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
                                 }
                             }
                             Page.Menu -> Menu(name, ::go)
-                            Page.Scan -> Scanner(services, { pendingScan = it }, { provider.connection.value == ProviderConnection.Connected }) {
+                            Page.Scan -> Scanner(services, { pendingScan = it },
+                                { provider.connection.value == ProviderConnection.Connected }, provider::activatePlayback) {
                                 pendingScan = null
                                 scanned = it
-                                provider.activatePlayback()
                                 navigate(AppRoute.Play(provider.id, it.id))
                             }
                             Page.Player -> Player(provider, services, (route as AppRoute.Play).trackId, scanned) { go(Page.Scan) }

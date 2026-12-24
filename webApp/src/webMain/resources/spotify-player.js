@@ -69,16 +69,33 @@
             this.connect();
         }
 
-        async connect() {
-            if (this.closed || this.ready || this.connecting) return;
+        async connect(reconnect = false) {
+            if (this.closed || (this.ready && !reconnect)) return;
+            if (this.connecting) await this.connecting;
+            if (this.closed || this.connecting || (this.ready && !reconnect)) return;
+            this.connecting = this.connectPlayer(reconnect);
+            try {
+                await this.connecting;
+            } finally {
+                this.connecting = null;
+            }
+        }
+
+        async connectPlayer(reconnect) {
             clearTimeout(this.retryTimer);
-            this.connecting = true;
             let phase = "load_sdk";
             try {
                 await loadSdk();
                 if (this.closed) return;
                 phase = "connect";
                 this.player ??= this.createPlayer();
+                if (reconnect) {
+                    // Keep the SDK instance loaded while refreshing its Spotify Connect registration.
+                    this.ready = false;
+                    this.reconnecting = true;
+                    await this.player.disconnect();
+                    if (this.closed) return;
+                }
                 if (!await this.player.connect() && !this.closed && !this.ready) {
                     this.reportError("connect_returned_false");
                     this.onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
@@ -91,8 +108,12 @@
                     this.retryConnection();
                 }
             } finally {
-                this.connecting = false;
+                this.reconnecting = false;
             }
+        }
+
+        reconnect() {
+            return this.connect(true);
         }
 
         retryConnection() {
@@ -121,8 +142,15 @@
                 playback_error: "Spotify could not play this track in the browser.",
             };
             for (const [event, message] of Object.entries(failures)) {
-                player.addListener(event, () => {
+                player.addListener(event, error => {
                     if (this.closed) return;
+                    if (this.reconnecting && !this.ready && event === "not_ready") return;
+                    if (event === "playback_error" &&
+                        /\bNotAllowedError\b|user didn.t interact with the document/i.test(error?.message || "")) {
+                        this.reportError("playback_autoplay_blocked");
+                        onStatus("autoplay_failed", "");
+                        return;
+                    }
                     if (event !== "playback_error") this.ready = false;
                     if (event === "not_ready") this.retryConnection();
                     this.reportError(event);
@@ -172,6 +200,7 @@
 
         activate() {
             this.player?.activateElement().catch(error => {
+                if (this.closed) return;
                 this.reportError("activate_element", error);
                 this.onStatus("autoplay_failed", "");
             });
@@ -182,7 +211,7 @@
                 await this.player?.pause();
             } catch (error) {
                 this.reportError("pause", error);
-                if (!this.closed && !onComplete) this.onStatus("playback_error", "Could not pause Spotify playback.");
+                if (!this.closed && !onComplete) this.onStatus("pause_error", "Could not pause Spotify playback.");
             } finally {
                 onComplete?.();
             }
