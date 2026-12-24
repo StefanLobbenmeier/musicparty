@@ -11,11 +11,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.*
 
-private enum class Page { Account, Menu, Scan, Build, Bingo, Player, Invalid }
+private enum class Page { Account, Menu, Build, Bingo, Player, Invalid }
 
 @Composable
 fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navigate: (AppRoute) -> Unit) {
@@ -24,8 +23,6 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
     var draft by remember { mutableStateOf(services.restoreDraft() ?: Draft()) }
     var draftWarning by remember { mutableStateOf(false) }
     var home by remember { mutableStateOf(if (draft == Draft()) Page.Account else Page.Build) }
-    var pendingScan by remember { mutableStateOf<String?>(null) }
-    var scanned by remember { mutableStateOf<Song?>(null) }
     val page = when {
         route is AppRoute.Unknown || route is AppRoute.Play &&
             (route.providerId != provider.id || !provider.acceptsTrackId(route.trackId)) -> Page.Invalid
@@ -34,9 +31,7 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
         else -> home
     }
     fun go(next: Page) {
-        if (next == Page.Scan) provider.activatePlayback()
         home = next
-        pendingScan = null
         if (route != AppRoute.Home) navigate(AppRoute.Home)
     }
     LaunchedEffect(connection) {
@@ -52,12 +47,12 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
                     Offset(size.width*.7f, size.height*.22f), size.height*.63f))
             }.safeContentPadding(), contentAlignment = Alignment.TopCenter) {
                 key(page, route) {
-                    Column(Modifier.widthIn(max = 456.dp).fillMaxSize().verticalScroll(rememberScrollState())
+                    val scroll = rememberScrollState()
+                    Column(Modifier.widthIn(max = 456.dp).fillMaxSize().verticalScroll(scroll)
                         .padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         if (page != Page.Bingo) {
                             val back: (() -> Unit)? = when {
                                 page == Page.Menu || page == Page.Account && route == AppRoute.Home -> null
-                                page == Page.Player -> { { go(Page.Scan) } }
                                 else -> { { go(Page.Menu) } }
                             }
                             Header(back, name.takeIf { page == Page.Menu }) { go(Page.Account) }
@@ -79,7 +74,7 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
                                         Gap()
                                         state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                         Action("Log in with Spotify") {
-                                            provider.signIn(pendingScan?.let { AppRoute.Play(provider.id, it) } ?: route)
+                                            provider.signIn(route)
                                         }
                                         Text("Spotify Premium required", Modifier.align(Alignment.CenterHorizontally), color = Mist)
                                     }
@@ -104,13 +99,7 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
                                 }
                             }
                             Page.Menu -> Menu(name, ::go)
-                            Page.Scan -> Scanner(services, { pendingScan = it },
-                                { provider.connection.value == ProviderConnection.Connected }, provider::activatePlayback) {
-                                pendingScan = null
-                                scanned = it
-                                navigate(AppRoute.Play(provider.id, it.id))
-                            }
-                            Page.Player -> Player(provider, services, (route as AppRoute.Play).trackId, scanned) { go(Page.Scan) }
+                            Page.Player -> Player(provider, services, (route as AppRoute.Play).trackId)
                             Page.Build -> {
                                 if (draftWarning) Text("Tab storage is full. Save before leaving this page.", color = Accent)
                                 Builder(services, draft, { changed ->
@@ -120,7 +109,7 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
                                     }.isFailure
                                 }) { go(Page.Bingo) }
                             }
-                            Page.Bingo -> Bingo(provider, services, { go(Page.Menu) }, { go(Page.Build) })
+                            Page.Bingo -> Bingo(provider, services, scroll, { go(Page.Menu) }, { go(Page.Build) })
                         }
                     }
                 }
@@ -132,43 +121,19 @@ fun App(provider: MusicProvider, services: PartyServices, route: AppRoute, navig
 @Composable
 private fun ColumnScope.Menu(name: String, go: (Page) -> Unit) {
     Label("Welcome back, ${name.substringBefore(' ')}")
-    Heading("Let’s play.")
+    Heading("Game night.")
     Column(Modifier.fillMaxWidth().clip(Corners).background(Brush.linearGradient(
         0f to Color(0xFF46299E), .6f to Color(0xFF7349F6), 1f to Color(0xFF4338AF)))
         .clickable { go(Page.Bingo) }.padding(bottom = 18.dp)) {
-        Orbit()
+        Orbit(play = true)
         Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bingo mode", Modifier.weight(1f), fontSize = 26.sp, fontWeight = Bold, letterSpacing = (-1).sp)
+            Text("Play", Modifier.weight(1f), fontSize = 34.sp, fontWeight = Bold, letterSpacing = (-1).sp)
             Box(Modifier.size(40.dp).background(Ink, CircleShape), contentAlignment = Alignment.Center) {
                 Glyph(Mark.Open, Navy)
             }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (page in listOf(Page.Scan, Page.Build)) {
-            val scan = page == Page.Scan
-            Column(Modifier.weight(1f).tile().clickable { go(page) }.padding(16.dp)) {
-                Canvas(Modifier.size(32.dp)) {
-                    scale(size.width / 24f, pivot = Offset.Zero) {
-                        fun line(x: Int, y: Int, u: Int, v: Int) = drawLine(if (scan) Color(0xFFA6F5DC) else Accent,
-                            Offset(x.toFloat(), y.toFloat()), Offset(u.toFloat(), v.toFloat()), 2f, StrokeCap.Round)
-                        if (scan) {
-                            repeat(4) { rotate(it*90f, Offset(12f,12f)) {
-                                line(3,9,3,3); line(3,3,9,3)
-                                if (it != 2) drawRect(Color(0xFFA6F5DC), Offset(7f,7f), Size(4f,4f))
-                            } }
-                            line(14,14,16,16)
-                        } else {
-                            line(3,5,15,5); line(3,10,13,10); line(3,15,9,15)
-                            line(17,11,17,21); line(12,16,22,16)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(23.dp))
-                Text(if (scan) "Scan QR code" else "Build a playlist", fontWeight = Bold, fontSize = 17.sp, letterSpacing = (-.6).sp)
-            }
-        }
-    }
+    Action("Build a playlist", icon = Mark.Forward) { go(Page.Build) }
     Gap()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(Color(0xFF23BD72), CircleShape))

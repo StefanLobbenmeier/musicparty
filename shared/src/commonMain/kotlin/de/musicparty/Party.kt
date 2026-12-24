@@ -93,18 +93,33 @@ enum class Category(val prompt: String) {
     }
 }
 
-data class Round(val song: Song, val shade: Shade, val category: Category) {
-    val categories get() = eligible(song)
+data class Round(
+    val song: Song,
+    val shade: Shade,
+    val category: Category,
+    private val enabled: Set<Category> = Category.entries.toSet(),
+) {
+    val categories get() = eligible(song, enabled)
 
     companion object {
-        private fun eligible(song: Song) = Category.entries.filter {
-            song.year != null || it == Category.Artist || it == Category.Song
+        internal fun eligible(song: Song, enabled: Set<Category>) = Category.entries.filter {
+            it in enabled && (song.year != null || it == Category.Artist || it == Category.Song)
         }
 
-        fun draw(song: Song, previous: Round?, random: Random = Random.Default) = Round(
-            song,
-            Shade.entries.filter { it != previous?.shade }.random(random),
-            eligible(song).filter { it != previous?.category }.random(random),
-        )
+        fun draw(
+            song: Song,
+            previous: Round?,
+            random: Random = Random.Default,
+            enabled: Set<Category> = Category.entries.toSet(),
+        ): Round {
+            val categories = eligible(song, enabled)
+            val choices = categories.filter { it != previous?.category }.ifEmpty { categories }
+            return Round(
+                song,
+                Shade.entries.filter { it != previous?.shade }.random(random),
+                choices.random(random),
+                enabled,
+            )
+        }
     }
 }

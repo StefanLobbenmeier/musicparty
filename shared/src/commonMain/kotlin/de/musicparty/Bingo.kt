@@ -5,8 +5,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,71 +27,118 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private enum class Stage { Pick, Spin, Guess, Reveal, Done }
+private enum class Stage { Pick, Scan, Spin, Guess, Reveal, Done }
 private val Category.label get() = when (this) {
     Category.Year -> "Year ±3"
     Category.Song -> "Song title"
     else -> name
 }
 
+private enum class TimerAction(val label: String) {
+    Reveal("Reveal song"), Pause("Pause song"), Continue("Do nothing")
+}
+
 @Composable
-internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices, menu: () -> Unit, build: () -> Unit) {
+internal fun ColumnScope.Bingo(
+    provider: MusicProvider,
+    services: PartyServices,
+    scroll: ScrollState,
+    menu: () -> Unit,
+    build: () -> Unit,
+) {
     var stage by remember { mutableStateOf(Stage.Pick) }
     var lists by remember { mutableStateOf<List<Playlist>?>(null) }
     var selection by remember { mutableStateOf<Playlist?>(null) }
+    var useQr by remember { mutableStateOf(false) }
+    var classic by remember { mutableStateOf(false) }
+    var uniqueYears by remember { mutableStateOf(false) }
+    var enabled by remember { mutableStateOf(Category.entries.toSet()) }
+    var seconds by remember { mutableIntStateOf(30) }
+    var timerAction by remember { mutableStateOf(TimerAction.Reveal) }
+    var timerHandled by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var playlistError by remember { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
     var queue by remember { mutableStateOf<BingoQueue?>(null) }
-    var index by remember { mutableIntStateOf(0) }
     var round by remember { mutableStateOf<Round?>(null) }
+    var history by remember { mutableStateOf<List<Round>>(emptyList()) }
     var checking by remember { mutableStateOf(false) }
     var availabilityCheck by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(stage) { scroll.scrollTo(0) }
     DisposableEffect(provider) { onDispose { provider.stop() } }
     LaunchedEffect(retry) {
-        message = "Loading playlists…"
-        attempt({ message = it }) { services.playlists() }?.let {
+        playlistError = ""
+        attempt({ playlistError = it }) { services.playlists() }?.let {
             lists = it
             selection = it.firstOrNull()
-            message = ""
         }
     }
-    fun nextRound(tracks: BingoQueue) {
+
+    fun rejection(song: Song): String? = when {
+        classic && song.year == null -> "This track has no release year. Try another track."
+        classic && uniqueYears && history.any { it.song.year == song.year } ->
+            "This release year has already been played. Try another track."
+        !classic && Round.eligible(song, enabled).isEmpty() ->
+            "This track doesn’t fit the enabled categories. Try another track."
+        else -> null
+    }
+
+    fun playRound() {
+        val song = requireNotNull(round).song
+        provider.activatePlayback()
+        timerHandled = false
+        stage = Stage.Guess
+        scope.launch { provider.play(song.id, secretPlayback = true) }
+    }
+
+    fun deal(song: Song) {
+        round = if (classic) Round(song, Shade.Violet, Category.Year)
+            else Round.draw(song, round, enabled = enabled)
+        provider.preparePlayback()
+        if (classic) playRound() else stage = Stage.Spin
+    }
+
+    fun nextRound() {
         if (checking) return
+        if (useQr) {
+            provider.activatePlayback()
+            stage = Stage.Scan
+            return
+        }
+        val tracks = requireNotNull(queue)
         checking = true
         message = "Checking availability…"
         availabilityCheck = scope.launch {
-            val previous = round
             try {
                 attempt({ message = it }) {
-                    val song = tracks.next(previous?.song, services::resolve)
+                    val song = tracks.next(round?.song, services::resolve) { rejection(it) == null }
                     message = ""
-                    if (song != null) {
-                        if (previous != null) index++
-                        round = Round.draw(song, previous)
-                        stage = Stage.Spin
-                        provider.preparePlayback()
-                    } else if (previous == null) {
-                        message = "No playable tracks. Choose another playlist."
-                    } else {
-                        stage = Stage.Done
-                    }
+                    if (song != null) deal(song)
+                    else if (history.isEmpty()) message = "No playable tracks for these options."
+                    else stage = Stage.Done
                 }
             } finally {
                 if (queue === tracks) checking = false
             }
         }
     }
-    fun start(list: Playlist) {
-        val tracks = queue?.takeIf { it.hasRemaining } ?: BingoQueue(list.tracks, provider.id).also { queue = it }
+
+    fun start() {
+        if (checking) return
         round = null
-        index = 0
-        nextRound(tracks)
+        history = emptyList()
+        queue = if (useQr) null else BingoQueue(requireNotNull(selection).tracks, provider.id)
+        nextRound()
     }
+
     fun reveal() {
+        if (stage != Stage.Guess) return
         provider.stop()
+        history = history + requireNotNull(round)
         stage = Stage.Reveal
     }
+
     Header({
         if (stage == Stage.Pick || stage == Stage.Done) menu()
         else {
@@ -102,77 +150,119 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
             stage = Stage.Pick
         }
     }, null) {}
-    val list = selection
+
     if (stage == Stage.Pick) {
-        Label("Music bingo")
-        Heading("Pick a playlist")
-        Text("30 seconds per song. Guess before the answer appears.", color = Mist)
-        LazyColumn(Modifier.heightIn(max = 350.dp)) {
-            items(lists.orEmpty(), key = { it.id }) { item ->
-                val chosen = list == item
-                TrackRow(services, item.tracks.firstOrNull()?.artwork.orEmpty(), item.name, if (item.tracks.size == 1) "1 track" else "${item.tracks.size} tracks",
-                    if (chosen) Mark.Check else Mark.Empty, chosen) {
-                    if (!checking) {
-                        selection = item
-                        message = ""
-                        queue = null
+        Heading("Game options")
+        val sources = listOf("QR code") + lists.orEmpty().map { "${it.name} · ${it.tracks.size} tracks" }
+        GameDropdown("Track source", if (useQr) "QR code" else selection?.name ?: "Choose a source",
+            sources, !checking) { index ->
+            useQr = index == 0
+            selection = lists.orEmpty().getOrNull(index - 1)
+            message = ""
+        }
+        if (lists == null && playlistError.isEmpty()) Text("Loading playlists…", color = Mist)
+        if (playlistError.isNotEmpty()) {
+            Text(playlistError, color = Accent)
+            Action("Retry playlists", plain = true) { retry++ }
+        }
+        Label("Game mode")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!classic, { classic = false; message = "" }, { Text("Bingo") }, enabled = !checking)
+            FilterChip(classic, { classic = true; message = "" }, { Text("Classic · Sort by date") }, enabled = !checking)
+        }
+        if (classic) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Unique years", Modifier.weight(1f))
+                Switch(uniqueYears, { uniqueYears = it; message = "" }, enabled = !checking)
+            }
+        } else {
+            Label("Categories")
+            Category.entries.chunked(2).forEach { categories ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { category ->
+                        val selected = category in enabled
+                        FilterChip(selected, {
+                            enabled = if (selected) enabled - category else enabled + category
+                            message = ""
+                        }, { Text(category.label) }, enabled = !checking && (!selected || enabled.size > 1))
                     }
                 }
             }
         }
-        Gap()
-        if (message.isNotEmpty()) Text(message, color = Accent)
-        when {
-            lists == null -> if (message != "Loading playlists…") Action("Retry") { retry++ }
-            list == null -> Action("Build a playlist", click = build)
-            else -> Action("Spin the wheel", !checking, icon = Mark.Forward) { start(list) }
+        val durations = listOf(15, 30, 45, 60)
+        GameDropdown("Timer", "${seconds}s", durations.map { "${it}s" }, !checking) { seconds = durations[it] }
+        GameDropdown("When done", timerAction.label, TimerAction.entries.map { it.label }, !checking) {
+            timerAction = TimerAction.entries[it]
         }
+        if (message.isNotEmpty()) Text(message, color = Accent)
+        if (selection != null || useQr) {
+            Action(when {
+                useQr -> "Scan a track"
+                classic -> "Start game"
+                else -> "Spin the wheel"
+            }, !checking, icon = Mark.Forward, click = ::start)
+        }
+        if (lists?.isEmpty() == true) Action("Build a playlist", plain = true, click = build)
         return
     }
+
     if (stage == Stage.Done) {
-        Gap()
         Orbit()
         Heading("That’s a wrap!")
-        Text("${index + 1} ${if (index == 0) "round" else "rounds"} played.")
-        if (queue?.hasRemaining == true) Text("Remaining tracks would repeat the last artist.", color = Mist)
+        Text("${history.size} ${if (history.size == 1) "round" else "rounds"} played.")
+        if (!classic && enabled.size == Category.entries.size && queue?.hasRemaining == true) {
+            Text("Remaining tracks would repeat the last artist.", color = Mist)
+        }
         Gap()
         Action("Play again") {
             stage = Stage.Pick
-            queue = null
-            start(requireNotNull(list))
+            start()
         }
         Action("Main menu", plain = true, click = menu)
         return
     }
+
+    Label("${if (classic) "Classic" else "Music bingo"}  /  Round ${(history.size + if (stage == Stage.Reveal) 0 else 1).toString().padStart(2, '0')}")
+    if (stage == Stage.Scan) {
+        Scanner(services, provider::activatePlayback, ::rejection, ::deal)
+        RoundHistory(history, classic)
+        if (history.isNotEmpty()) Action("Finish game", plain = true) { stage = Stage.Done }
+        return
+    }
+
     val current = requireNotNull(round)
     val song = current.song
-    Label("Music bingo  /  Round ${(index + 1).toString().padStart(2, '0')}")
     if (stage == Stage.Spin) {
         Heading("Colour &\ncategory")
         Gap()
-        Wheel(current, services.reducedMotion()) {
-            provider.activatePlayback()
-            stage = Stage.Guess
-            scope.launch { provider.play(song.id, secretPlayback = true) }
-        }
+        key(current) { Wheel(current, services.reducedMotion(), ::playRound) }
+        RoundHistory(history, classic)
         return
     }
+
     val tint = Color(current.shade.hex)
     val status by provider.playback.collectAsState()
     val elapsed by provider.position.collectAsState()
     val guessing = stage == Stage.Guess
-    LaunchedEffect(guessing, elapsed) {
-        if (guessing && elapsed >= 30000) reveal()
+    LaunchedEffect(guessing, elapsed, status) {
+        if (guessing && !timerHandled && status is PlaybackStatus.Playing && elapsed >= seconds * 1000) {
+            timerHandled = true
+            when (timerAction) {
+                TimerAction.Reveal -> reveal()
+                TimerAction.Pause -> provider.pause()
+                TimerAction.Continue -> Unit
+            }
+        }
     }
     Gap()
     Column(Modifier.fillMaxWidth().clip(Corners).background(Brush.radialGradient(
         listOf(Color(0xFF2C2B46), Color(0x331F2038)))).border(1.dp, Line, Corners).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Label("${current.shade}  /  ${current.category.label}", tint)
-        Text(if (guessing) current.category.prompt else current.category.answer(song), color = tint, fontSize = 30.sp,
+        Label(if (classic) "Sort by date" else "${current.shade}  /  ${current.category.label}", tint)
+        Text(if (guessing) { if (classic) "Which release year?" else current.category.prompt } else current.category.answer(song), color = tint, fontSize = 30.sp,
             fontWeight = Bold, textAlign = TextAlign.Center, lineHeight = 32.sp, letterSpacing = (-1).sp)
         if (guessing) {
-            Clock(elapsed, tint)
+            Clock(if (timerHandled) seconds * 1000 else elapsed, seconds, tint)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (status is PlaybackStatus.Playing) Glyph(Mark.Levels, tint)
                 Text(when (status) {
@@ -185,20 +275,23 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
             Cover(services, song.artwork, Modifier.fillMaxWidth(.62f))
             Text("${song.title} · ${song.credits}", textAlign = TextAlign.Center)
             song.year?.let {
-                Text(if (current.category == Category.Year) "$it · Accept ${it - 3}–${it + 3}" else "$it", color = Mist)
+                Text(if (!classic && current.category == Category.Year) "$it · Accept ${it - 3}–${it + 3}" else "$it", color = Mist)
             }
         }
     }
+    RoundHistory(history, classic)
     Gap()
     if (guessing) {
         DeviceSwitcher(provider)
         Action("Reveal answer", click = ::reveal)
         Controls(provider, song.id, status, guessing = true)
     } else {
-        val tracks = requireNotNull(queue)
         if (message.isNotEmpty()) Text(message, color = Accent)
-        if (checking || tracks.hasNext(song)) {
-            Action("Next round", !checking, icon = Mark.Forward) { nextRound(tracks) }
+        if (useQr) {
+            Action("Scan next track", icon = Mark.Forward, click = ::nextRound)
+            Action("Finish game", plain = true) { stage = Stage.Done }
+        } else if (checking || queue?.hasNext(song) { rejection(it) == null } == true || message.isNotEmpty()) {
+            Action("Next round", !checking, icon = Mark.Forward, click = ::nextRound)
         } else {
             Action("Finish game") { stage = Stage.Done }
         }
@@ -207,17 +300,59 @@ internal fun ColumnScope.Bingo(provider: MusicProvider, services: PartyServices,
 }
 
 @Composable
-private fun Clock(elapsed: Int, tint: Color) {
+private fun GameDropdown(label: String, value: String, options: List<String>, enabled: Boolean, select: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Label(label)
+        Box {
+            OutlinedButton({ expanded = true }, Modifier.fillMaxWidth(), enabled = enabled) {
+                Text(value, Modifier.weight(1f))
+                Text("▾")
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                options.forEachIndexed { index, option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        expanded = false
+                        select(index)
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundHistory(history: List<Round>, classic: Boolean) {
+    if (history.isEmpty()) return
+    val entries = if (classic) history.sortedBy { it.song.year } else history
+    val latest = entries.indexOfFirst { it === history.last() }
+    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = latest)
+    LaunchedEffect(history.size) { scroll.scrollToItem(latest) }
+    LazyRow(Modifier.fillMaxWidth(), state = scroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(entries) { index, round ->
+            val tint = if (classic) Accent else Color(round.shade.hex)
+            val label = if (classic) "${round.song.year} · ${round.song.title}"
+                else "${round.shade} · ${round.category.answer(round.song)}"
+            Text(label, Modifier.clip(CircleShape).background(Panel)
+                .border(1.dp, if (index == latest) tint else Line, CircleShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+                color = tint, fontWeight = if (index == latest) Bold else null, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Clock(elapsed: Int, seconds: Int, tint: Color) {
     Box(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(1f).background(Color(0xFF16162B), CircleShape),
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(5.dp)) {
             drawArc(tint.copy(alpha = .14f), -90f, 360f, false, style = Stroke(10.dp.toPx()))
-            drawArc(tint, -90f, 360f * (1f - elapsed / 30000f).coerceIn(0f,1f), false, style = Stroke(10.dp.toPx()))
+            drawArc(tint, -90f, 360f * (1f - elapsed / (seconds * 1000f)).coerceIn(0f,1f), false, style = Stroke(10.dp.toPx()))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text((30 - elapsed/1000).coerceAtLeast(0).toString(), fontSize = 94.sp, lineHeight = 96.sp,
+            Text((seconds - elapsed/1000).coerceAtLeast(0).toString(), fontSize = 94.sp, lineHeight = 96.sp,
                 fontWeight = Bold, letterSpacing = (-6).sp, color = tint)
-            Label("Seconds", tint)
+            Label(if (elapsed >= seconds * 1000) "Time’s up" else "Seconds", tint)
         }
     }
 }
@@ -247,8 +382,9 @@ private fun ColumnScope.Wheel(round: Round, reduced: Boolean, play: () -> Unit) 
                 rotate((index - selected) * sweep + turn) {
                     val top = center - Offset(r,r)
                     val bounds = Size(2*r,2*r)
-                    drawArc(colors[index], -90f - sweep/2, sweep, true, top, bounds)
-                    drawArc(Navy, -90f - sweep/2, sweep, true, top, bounds, style = Stroke(1.dp.toPx()))
+                    if (labels.size == 1) drawCircle(colors[index], r)
+                    else drawArc(colors[index], -90f - sweep/2, sweep, true, top, bounds)
+                    if (labels.size > 1) drawArc(Navy, -90f - sweep/2, sweep, true, top, bounds, style = Stroke(1.dp.toPx()))
                     val layout = measure.measure(text, TextStyle(color = Navy, fontWeight = Bold, fontSize = (radius*.09f).toSp()))
                     drawText(layout, topLeft = Offset(center.x - layout.size.width/2f, top.y + radius*.13f - layout.size.height/2f))
                 }

@@ -105,7 +105,7 @@ internal fun DrawScope.star(x: Float, y: Float, r: Float, color: Color) {
 }
 
 @Composable
-internal fun Orbit() {
+internal fun Orbit(play: Boolean = false) {
     Box(Modifier.fillMaxWidth().aspectRatio(300f/180), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             scale(size.width / 300f, pivot = Offset.Zero) {
@@ -136,8 +136,8 @@ internal fun Orbit() {
                 star(81f,143f,12f,Ink)
             }
         }
-        Text("7", fontWeight = FontWeight.Black, fontSize = 61.sp,
-            color = Color(0xFF36237B), modifier = Modifier.graphicsLayer { rotationZ = -22f })
+        Text(if (play) "▶" else "7", fontWeight = FontWeight.Black, fontSize = 61.sp,
+            color = Color(0xFF36237B), modifier = Modifier.graphicsLayer { rotationZ = if (play) 0f else -22f })
     }
 }
 

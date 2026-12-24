@@ -15,17 +15,22 @@ internal class BingoQueue(tracks: List<Song>, providerId: String) {
 
     val hasRemaining get() = ready.isNotEmpty() || checked < pending.size
 
-    fun hasNext(previous: Song?) =
-        ready.any { it.canFollow(previous) } || pending.subList(checked, pending.size).any { it.canFollow(previous) }
+    fun hasNext(previous: Song?, accepts: (Song) -> Boolean = { true }) =
+        ready.any { it.canFollow(previous) && accepts(it) } || pending.subList(checked, pending.size).any { it.canFollow(previous) }
 
-    suspend fun next(previous: Song?, resolve: suspend (String) -> Song?): Song? {
-        while (hasNext(previous)) {
+    suspend fun next(
+        previous: Song?,
+        resolve: suspend (String) -> Song?,
+        accepts: (Song) -> Boolean = { true },
+    ): Song? {
+        ready.removeAll { !accepts(it) }
+        while (hasNext(previous, accepts)) {
             val next = ready.indexOfFirst { it.canFollow(previous) }
             if (next >= 0) return ready.removeAt(next)
 
             val end = minOf(checked + BatchSize, pending.size)
             val available = pending.subList(checked, end).mapNotNull { resolve(it.id) }
-            ready += available.filter { resolvedKeys.add(it.key) }
+            ready += available.filter { accepts(it) && resolvedKeys.add(it.key) }
             checked = end
         }
         return null
