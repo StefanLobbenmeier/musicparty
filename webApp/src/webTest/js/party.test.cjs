@@ -22,7 +22,6 @@ function services(responses = {}, musicBrainz, captureMusicBrainz) {
     });
     const api = window.MusicPartyBrowser;
     return {
-        scannedId: api.scannedId,
         request: (operation, kind, value, name = "") => new Promise((resolve, reject) =>
             api.request("", operation, kind, value, name, (result, error) =>
                 error ? reject(new Error(error)) : resolve(JSON.parse(result))))
@@ -32,15 +31,72 @@ function services(responses = {}, musicBrainz, captureMusicBrainz) {
 const id = "a".repeat(22);
 const track = { id, name: "Title", artists: [{ id, name: "Credit" }], duration_ms: 123000 };
 
-test("only track links produce an identifier", () => {
-    const { scannedId } = services();
+test("the scanner resolves Spotify track links and rejects unsupported links", async () => {
+    const { request } = services({ ["tracks/" + id]: track });
     for (const link of ["/play/spotify/" + id, "https://example.org/musicparty/play/spotify/" + id,
         "spotify:track:" + id, "https://open.spotify.com/intl-de/track/" + id + "?si=1"]) {
-        assert.equal(scannedId(link), id);
+        assert.equal((await request("resolveScannedTrack", "", link)).id, id);
     }
     for (const link of [id, "javascript:alert(1)", "https://open.spotify.com.evil.example/track/" + id,
         "https://open.spotify.com/album/" + id, "/play/spotify/short", "/play/spotify/" + id + "/extra"]) {
-        assert.equal(scannedId(link), "");
+        await assert.rejects(request("resolveScannedTrack", "", link), /Unsupported code/);
+    }
+});
+
+test("Hitster card numbers select one track at the matching playlist offset", async () => {
+    const editions = {
+        "de": "26zIHVncgI9HmHlgYWwnDi",
+        "de/aaaa0012": "15hZ0ez6sHYhTeCCshxJTN",
+        "de/aaaa0015": "2u0vgWYqU1TWVcDehJnZuN",
+        "de/aaaa0019": "58y9xPPIRWd8tqlOaKoDOI",
+        "de/aaaa0026": "2jlbmBYM1RLZrsyY67wuDQ",
+        "de/aaaa0040": "3QWNtOG8LrhClKhHqFRBHS",
+        "de/aaaa0039": "4oYTRg0JI48jucsJOLily1",
+    };
+    const cases = Object.entries(editions).map(([edition, playlist], index) => {
+        const origin = index === 0 ? "www.hitstergame.com" : "https://www.hitstergame.com";
+        const card = String(index + 1).padStart(3, "0");
+        return [origin + "/" + edition + "/" + card + "/?source=qr",
+            "playlists/" + playlist + "/items?limit=1&offset=" + index];
+    });
+    const { request } = services(Object.fromEntries(cases.map(([, query]) => [query, { items: [{ item: track }] }])));
+    for (const [link] of cases) assert.equal((await request("resolveScannedTrack", "", link)).id, id);
+});
+
+test("the scanner rejects malformed or unsupported Hitster cards before making a request", async () => {
+    const { request } = services();
+    for (const path of ["fr/1", "de/unknown/1", "de/0", "de/-1", "de/1.5", "de/9007199254740992", "de/1/extra"]) {
+        await assert.rejects(request("resolveScannedTrack", "", "https://www.hitstergame.com/" + path), /Unsupported code/);
+    }
+    await assert.rejects(request("resolveScannedTrack", "", "https://www.hitstergame.com.example.org/de/1"), /Unsupported code/);
+});
+
+test("Hitster supports legacy playlist items and enriches the track by ISRC", async () => {
+    const path = "playlists/26zIHVncgI9HmHlgYWwnDi/";
+    const isrc = "USSM19902990";
+    const recordingId = "de798de6-70fc-49f6-b580-339cd2e62052";
+    const { request } = services({
+        [path + "items?limit=1&offset=0"]: 404,
+        [path + "tracks?limit=1&offset=0"]: { items: [{ track: { ...track, external_ids: { isrc } } }] },
+    }, url => {
+        assert.equal(url.searchParams.get("query"), "isrc:(" + isrc + ")");
+        return { ok: true, json: () => ({ count: 1, recordings: [
+            { id: recordingId, isrcs: [isrc], "first-release-date": "1982" }
+        ] }) };
+    });
+    const result = await request("resolveScannedTrack", "", "https://www.hitstergame.com/de/1");
+    assert.equal(result.id, id);
+    assert.deepEqual(result.recording, { id: recordingId, firstReleaseDate: "1982" });
+});
+
+test("Hitster returns no track for missing or unplayable playlist entries", async () => {
+    const path = "playlists/26zIHVncgI9HmHlgYWwnDi/items?limit=1&offset=";
+    const { request } = services({
+        [path + "0"]: { items: [] },
+        [path + "1"]: { items: [{ item: { ...track, is_playable: false } }] },
+    });
+    for (const number of [1, 2]) {
+        assert.equal(await request("resolveScannedTrack", "", "https://www.hitstergame.com/de/" + number), null);
     }
 });
 

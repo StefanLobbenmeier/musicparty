@@ -28,16 +28,11 @@ internal fun Scanner(
     val scope = rememberCoroutineScope()
     fun lookup(value: String) {
         if (busy) return
-        val id = services.scannedId(value)
-        if (id == null) {
-            message = "Unsupported code. Try a Spotify track link."
-            return
-        }
         busy = true
         message = "Finding track…"
         scope.launch {
             val song = attempt({ message = it }) {
-                val track = services.resolveForBingo(listOf(id)).firstOrNull()
+                val track = services.resolveScannedTrack(value)
                     ?: error("Track unavailable. Try another code.")
                 validate(track)?.let { error(it) }
                 track

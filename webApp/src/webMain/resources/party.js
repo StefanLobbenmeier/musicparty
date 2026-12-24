@@ -153,19 +153,40 @@
         return recordingCache.get(isrc) || null;
     }
 
-    function scannedId(raw) {
+    const hitsterPlaylists = new Map([
+        ["de", "26zIHVncgI9HmHlgYWwnDi"], // Original
+        ["de/aaaa0012", "15hZ0ez6sHYhTeCCshxJTN"], // Summer Party
+        ["de/aaaa0015", "2u0vgWYqU1TWVcDehJnZuN"], // Guilty Pleasures
+        ["de/aaaa0019", "58y9xPPIRWd8tqlOaKoDOI"], // Bingo
+        ["de/aaaa0026", "2jlbmBYM1RLZrsyY67wuDQ"], // Movies & TV Soundtracks
+        ["de/aaaa0040", "3QWNtOG8LrhClKhHqFRBHS"], // Celebration
+        ["de/aaaa0039", "4oYTRg0JI48jucsJOLily1"], // Rock
+    ]);
+
+    function scannedTrack(raw) {
         const input = raw.trim();
         const uri = /^spotify:track:([A-Za-z0-9]{22})$/.exec(input);
-        if (uri) return uri[1];
+        if (uri) return { id: uri[1] };
         try {
-            if (!/^(https?:\/\/|\/play\/)/i.test(input)) return "";
-            const url = new URL(input, document.baseURI);
+            const link = /^www\.hitstergame\.com\//i.test(input) ? "https://" + input : input;
+            if (!/^(https?:\/\/|\/play\/)/i.test(link)) return null;
+            const url = new URL(link, document.baseURI);
             const path = url.pathname;
+            if (url.hostname === "www.hitstergame.com") {
+                if (url.port || url.username || url.password) return null;
+                const card = /^\/([a-z]+(?:\/[a-z0-9]+)?)\/([0-9]+)\/?$/.exec(path);
+                if (!card) return null;
+                const playlistId = hitsterPlaylists.get(card[1]);
+                const number = Number(card[2]);
+                return playlistId && Number.isSafeInteger(number) && number > 0
+                    ? { playlistId, offset: number - 1 }
+                    : null;
+            }
             const match = url.hostname === "open.spotify.com"
                 ? /^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})\/?$/.exec(path)
                 : /\/play\/spotify\/([A-Za-z0-9]{22})\/?$/.exec(path);
-            return match?.[1] || "";
-        } catch { return ""; }
+            return match ? { id: match[1] } : null;
+        } catch { return null; }
     }
 
     function song(track, album = track?.album) {
@@ -177,6 +198,14 @@
             artwork: image(album), duration: track.duration_ms || 0,
             year: Number(album?.release_date?.slice(0, 4)) || null
         };
+    }
+
+    function bingoSongs(tracks) {
+        const available = tracks.flatMap(track => {
+            const playable = song(track);
+            return playable ? [{ track: playable, isrc: track.external_ids?.isrc?.toUpperCase() }] : [];
+        });
+        return available.length ? attachRecordings(available) : [];
     }
 
     async function catalog(token, operation, kind, value, name) {
@@ -197,6 +226,10 @@
         async function search(type, query) {
             const page = await get("search?" + new URLSearchParams({ q: query, type, limit: 10 }));
             return page[type + "s"].items.filter(item => item && idPattern.test(item.id));
+        }
+        async function playlistPage(id, query, optional = []) {
+            const path = "playlists/" + id;
+            return await get(path + "/items?" + query, [404]) ?? get(path + "/tracks?" + query, optional);
         }
         if (operation === "account") {
             const account = await get("me");
@@ -221,11 +254,22 @@
                 throw new Error("Invalid Spotify track batch.");
             }
             const { tracks } = await get("tracks?" + new URLSearchParams({ ids: ids.join(",") }));
-            const available = tracks.flatMap(track => {
-                const playable = song(track);
-                return playable ? [{ track: playable, isrc: track.external_ids?.isrc?.toUpperCase() }] : [];
-            });
-            return attachRecordings(available);
+            return bingoSongs(tracks);
+        }
+        if (operation === "resolveScannedTrack") {
+            const target = scannedTrack(value);
+            if (!target) throw new Error("Unsupported code. Try a supported Hitster card or a Spotify track link.");
+            let track;
+            if (target.playlistId) {
+                const query = new URLSearchParams({ limit: 1, offset: target.offset });
+                const page = await playlistPage(target.playlistId, query, [404]);
+                const entry = page?.items?.[0];
+                track = entry?.is_local ? null : entry?.item ?? entry?.track;
+            } else {
+                track = await get("tracks/" + target.id, [404]);
+            }
+            const [resolved] = await bingoSongs([track]);
+            return resolved ?? null;
         }
         if (!idPattern.test(value)) throw new Error("Invalid Spotify identifier.");
         if (operation === "resolve") return song(await get("tracks/" + value, [404]));
@@ -235,8 +279,7 @@
             return tracks.filter(t => t.artists.some(a => a.id === value)).map(t => song(t)).filter(Boolean);
         }
         const album = kind === "album" ? await get("albums/" + value) : null;
-        let page = album ? album.tracks : await get("playlists/" + value + "/items?limit=50", [404]);
-        if (!page) page = await get("playlists/" + value + "/tracks?limit=50");
+        let page = album ? album.tracks : await playlistPage(value, "limit=50");
         const songs = [];
         while (page) {
             for (const entry of page.items) {
@@ -338,7 +381,7 @@
     }
 
     window.MusicPartyBrowser = {
-        scannedId, camera,
+        camera,
         reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
         request(token, operation, kind, value, name, done) {
             const result = operation === "library" ? library(value) :

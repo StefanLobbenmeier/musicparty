@@ -9,7 +9,6 @@ import kotlin.coroutines.resumeWithException
 private external object MusicPartyBrowser {
     fun request(token: String, operation: String, kind: String, value: String, name: String, done: (String, String) -> Unit)
     fun camera(frame: (String) -> Unit, code: (String) -> Unit, failed: (String) -> Unit): () -> Unit
-    fun scannedId(value: String): String
     fun reducedMotion(): Boolean
 }
 
@@ -48,6 +47,7 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
 
     override suspend fun account() = request<String>("account")
     override suspend fun resolve(id: String) = request<Song?>("resolve", id)
+    override suspend fun resolveScannedTrack(value: String) = request<Song?>("resolveScannedTrack", value)
     override suspend fun resolveForBingo(ids: List<String>) =
         request<List<Song>>("resolveForBingo", ids.joinToString(","))
     override suspend fun recordingForTrack(id: String) = request<Recording?>("recordingForTrack", id)
@@ -75,7 +75,6 @@ internal class BrowserServices(private val provider: SpotifyMusicProvider) : Par
         sessionStorage.getItem(draftKey)?.let { json.decodeFromString<Draft>(it) }
     }.onFailure { reportException("browser.restore_draft", it) }.getOrNull()
 
-    override fun scannedId(value: String) = MusicPartyBrowser.scannedId(value).ifEmpty { null }
     override fun camera(frame: (String) -> Unit, code: (String) -> Unit, failed: (String) -> Unit) =
         MusicPartyBrowser.camera(frame, code, failed)
     override fun reducedMotion() = MusicPartyBrowser.reducedMotion()
