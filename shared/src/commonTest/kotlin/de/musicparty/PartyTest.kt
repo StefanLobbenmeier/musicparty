@@ -37,18 +37,20 @@ class PartyTest {
     }
 
     @Test
-    fun calendarCenturiesAndCredits() {
-        assertEquals("20th century", Category.Century.answer(song(1,1,2000)))
-        assertEquals("21st century", Category.Century.answer(song(1,1,2001)))
+    fun decadesAndCredits() {
+        assertEquals("1990s", Category.Decade.answer(song(1, 1, 1999)))
+        assertEquals("2000s", Category.Decade.answer(song(1, 1, 2000)))
+        assertEquals("2000s", Category.Decade.answer(song(1, 1, 2009)))
+        assertEquals("2010s", Category.Decade.answer(song(1, 1, 2010)))
         val duet = song(1,1).copy(artists = listOf(Artist("a","One"), Artist("b","Two")))
         assertEquals("One, Two", Category.Artist.answer(duet))
     }
 
     @Test
-    fun yearAndCenturyUseTheFirstReleaseDateWhenAvailable() {
+    fun yearAndDecadeUseTheFirstReleaseDateWhenAvailable() {
         val track = song(1, 1, 2001).copy(recording = Recording("recording", "1982-11-30"))
         assertEquals("1982", Category.Year.answer(track))
-        assertEquals("20th century", Category.Century.answer(track))
+        assertEquals("1980s", Category.Decade.answer(track))
         assertEquals(2001, track.copy(recording = Recording("recording")).releaseYear)
         assertEquals(listOf(Category.Year), Round.eligible(track.copy(year = null), setOf(Category.Year)))
     }
