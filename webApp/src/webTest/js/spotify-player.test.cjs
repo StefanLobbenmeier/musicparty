@@ -4,12 +4,33 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function loadPlayer(Player) {
+    const timers = new Map();
+    let timerId = 0;
+    const Spotify = { Player };
+    const window = { Spotify };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../webMain/resources/spotify-player.js"), "utf8"), {
+        window, Spotify,
+        setInterval: () => 1,
+        clearInterval() {},
+        setTimeout: callback => {
+            const id = ++timerId;
+            timers.set(id, () => {
+                timers.delete(id);
+                callback();
+            });
+            return id;
+        },
+        clearTimeout: id => timers.delete(id),
+    });
+    return { BrowserPlayer: window.MusicPartySpotifyPlayer, timers };
+}
+
 test("the browser player stays loaded through failures and re-registers on the same SDK instance", async () => {
     const instances = [];
     const events = [];
-    const timers = new Map();
-    const flush = () => new Promise(resolve => setImmediate(resolve));
-    let timerId = 0;
     class Player {
         listeners = {};
         connects = 0;
@@ -29,24 +50,8 @@ test("the browser player stays loaded through failures and re-registers on the s
         }
     }
 
-    const Spotify = { Player };
-    const window = { Spotify };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../webMain/resources/spotify-player.js"), "utf8"), {
-        window, Spotify,
-        setInterval: () => 1,
-        clearInterval() {},
-        setTimeout: callback => {
-            const id = ++timerId;
-            timers.set(id, () => {
-                timers.delete(id);
-                callback();
-            });
-            return id;
-        },
-        clearTimeout: id => timers.delete(id),
-    });
-
-    const player = new window.MusicPartySpotifyPlayer("Music Party", () => {}, event => events.push(event), () => {}, () => {});
+    const { BrowserPlayer, timers } = loadPlayer(Player);
+    const player = new BrowserPlayer("Music Party", () => {}, event => events.push(event), () => {}, () => {});
     await flush();
     const [sdkPlayer] = instances;
     assert.deepEqual(events, ["ready"]);
@@ -87,4 +92,45 @@ test("the browser player stays loaded through failures and re-registers on the s
     assert.equal(sdkPlayer.disconnects, 2);
     sdkPlayer.listeners.ready({ device_id: "browser" });
     assert.equal(events.at(-1), "player_unavailable");
+});
+
+test("startup authentication retries once with a refreshed token before reporting failure", async () => {
+    for (const acceptRefreshedToken of [true, false]) {
+        const events = [];
+        const refreshRequests = [];
+        class Player {
+            listeners = {};
+
+            constructor({ getOAuthToken }) { this.getOAuthToken = getOAuthToken; }
+            addListener(event, callback) { this.listeners[event] = callback; }
+            async connect() {
+                const token = await new Promise(resolve => this.getOAuthToken(resolve));
+                if (token === "refreshed" && acceptRefreshedToken) {
+                    this.listeners.ready({ device_id: "browser" });
+                    return true;
+                }
+                this.listeners.authentication_error();
+                this.listeners.not_ready();
+                return false;
+            }
+            disconnect() { this.listeners.not_ready(); }
+        }
+
+        const { BrowserPlayer, timers } = loadPlayer(Player);
+        const player = new BrowserPlayer("Music Party", (refresh, send) => {
+            refreshRequests.push(refresh);
+            send(refresh ? "refreshed" : "restored");
+        }, event => events.push(event), () => {}, () => {});
+
+        await player.connect();
+        assert.deepEqual(events, ["player_reconnecting"]);
+        assert.deepEqual(refreshRequests, [false]);
+        assert.equal(timers.size, 1);
+        timers.values().next().value();
+        await flush();
+        assert.deepEqual(refreshRequests, [false, true]);
+        assert.deepEqual(events, ["player_reconnecting", acceptRefreshedToken ? "ready" : "player_unavailable"]);
+        assert.equal(timers.size, 0);
+        player.disconnect();
+    }
 });

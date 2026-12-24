@@ -504,14 +504,18 @@ internal class SpotifyMusicProvider(
 
     private fun connectPlayer(client: SpotifyClientApi) {
         readyDevice = CompletableDeferred()
+        var sdkToken: String? = null
         playbackBreadcrumb("Connecting Spotify browser player")
         player = MusicPartySpotifyPlayer(
             name = browserPlayerName,
-            requestToken = { send ->
+            requestToken = { refresh, send ->
                 scope.launch {
                     try {
-                        val token = currentAccessToken(client)
-                        if (api === client) send(token)
+                        val token = currentAccessToken(client, rejectedToken = sdkToken.takeIf { refresh })
+                        if (api === client) {
+                            sdkToken = token
+                            send(token)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -533,6 +537,11 @@ internal class SpotifyMusicProvider(
                                 val ready = checkNotNull(readyDevice)
                                 if (!ready.complete(detail)) readyDevice = CompletableDeferred(detail)
                             }
+                        }
+                        "player_reconnecting" -> {
+                            playbackBreadcrumb("Retrying Spotify browser authentication")
+                            spotifyDeviceId = null
+                            if (readyDevice?.isCompleted == true) readyDevice = CompletableDeferred()
                         }
                         "player_unavailable" -> playerFailed(detail)
                         "autoplay_failed" -> if (remoteId == null && playbackRequest != null) {
@@ -593,10 +602,12 @@ internal class SpotifyMusicProvider(
         previous?.disconnect()
     }
 
-    private suspend fun currentAccessToken(client: SpotifyClientApi): String = tokenRefresh.withLock {
-        if (client.token.shouldRefresh()) client.refreshToken()
-        client.token.accessToken
-    }
+    private suspend fun currentAccessToken(client: SpotifyClientApi, rejectedToken: String? = null): String =
+        tokenRefresh.withLock {
+            val token = client.token
+            if (token.shouldRefresh() || token.accessToken == rejectedToken) client.refreshToken()
+            client.token.accessToken
+        }
 
     private fun storeToken(token: Token) {
         val session = URLSearchParams().apply {
@@ -702,7 +713,7 @@ private external fun musicPartySpotifyBrowserDeviceId(): String
 
 private external class MusicPartySpotifyPlayer(
     name: String,
-    requestToken: ((String) -> Unit) -> Unit,
+    requestToken: (Boolean, (String) -> Unit) -> Unit,
     onStatus: (String, String) -> Unit,
     onError: (String, String, String) -> Unit,
     onTrack: (String, String, Boolean, Int) -> Unit,
