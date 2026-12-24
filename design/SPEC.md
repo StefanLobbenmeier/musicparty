@@ -4,7 +4,7 @@ Open [the interactive prototype](index.html) directly in a browser. The tabs jum
 
 ## Selected design
 
-Use [Party Pulse](icon.svg) for the PWA icon. Export the full square SVG at 192 and 512 pixels to the corresponding PNGs in `webApp/src/webMain/resources`. Leave corner rounding to the launcher.
+Use [Party Pulse](../webApp/src/webMain/resources/icon.svg) for the PWA icon. Export the full square SVG at 192 and 512 pixels to the corresponding PNGs in `webApp/src/webMain/resources`. Leave corner rounding to the launcher.
 
 Use After Hours (option B) for every screen. Keep the dark navy surface (#0E1020), violet glow, lavender actions (#B4A1FF), off-white text (#F7F7FF) and rounded tiles. The orbiting bingo ball and large violet Bingo mode tile anchor the menu. Place the scanner and playlist builder side by side below it. Use the same orbit illustration for sign-in and game completion.
 
