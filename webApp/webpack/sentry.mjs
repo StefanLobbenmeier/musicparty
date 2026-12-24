@@ -60,21 +60,43 @@ init({
     },
 });
 
+function exceptionWithFrames(operation, type, stack) {
+    const error = new Error(operation);
+    error.name = /^[\w.$]{1,100}$/.test(type) ? type : "Error";
+    // Exceptions can include response bodies or credentials. Keep the type and source frames.
+    const frames = stack.split("\n").filter(line =>
+        /^\s*at\s+.+(?::\d+|0x[\da-f]+)\)?\s*$/i.test(line) ||
+        /^[\w.$<>\[\] /]*@(?:https?:\/\/[^\s]+:\d+|\[wasm code\])\s*$/.test(line));
+    if (frames.length) error.stack = `${error.name}: ${error.message}\n${frames.join("\n")}`;
+    return error;
+}
+
 globalThis.MusicPartyTelemetry = {
     capture(operation, type, stack, status, output, mode) {
-        const error = new Error(operation);
-        error.name = /^[\w.$]{1,100}$/.test(type) ? type : "Error";
-        // Kotlin, Ktor and the SDK can put response bodies or credentials in
-        // exception messages. Keep the exception type and source frames.
-        const frames = stack.split("\n").filter(line =>
-            /^\s*at\s+.+(?::\d+|0x[\da-f]+)\)?\s*$/i.test(line) ||
-            /^[\w.$<>\[\] /]*@(?:https?:\/\/[^\s]+:\d+|\[wasm code\])\s*$/.test(line));
-        if (frames.length) error.stack = `${error.name}: ${error.message}\n${frames.join("\n")}`;
+        const error = exceptionWithFrames(operation, type, stack);
         const tags = { operation };
         if (status) tags["spotify.http_status"] = String(status);
         if (output) tags["playback.output"] = output;
         if (mode) tags["playback.mode"] = mode;
         captureException(error, { tags, fingerprint: [operation, error.name, String(status || "")] });
+    },
+    captureMusicBrainz(type, stack, diagnostics) {
+        const operation = "browser.musicbrainz";
+        const error = exceptionWithFrames(operation, type, stack);
+        const { endpoint, stage, http_status, batch_size, page_limit } = diagnostics;
+        const tags = {
+            operation,
+            "musicbrainz.endpoint": endpoint,
+            "musicbrainz.stage": stage,
+            "musicbrainz.batch_size": String(batch_size),
+        };
+        if (http_status) tags["musicbrainz.http_status"] = String(http_status);
+        if (page_limit) tags["musicbrainz.page_limit"] = String(page_limit);
+        captureException(error, {
+            tags,
+            contexts: { musicbrainz: diagnostics },
+            fingerprint: [operation, endpoint, stage, error.name, String(http_status || "")],
+        });
     },
     breadcrumb(message, output, mode) {
         addBreadcrumb({ category: "musicparty.spotify", message, data: { output, mode } });

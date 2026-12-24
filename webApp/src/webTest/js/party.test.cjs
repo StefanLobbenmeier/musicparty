@@ -4,8 +4,8 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 
-function services(responses = {}, musicBrainz) {
-    const window = {};
+function services(responses = {}, musicBrainz, captureMusicBrainz) {
+    const window = { MusicPartyTelemetry: { capture() {}, captureMusicBrainz } };
     const fetch = async (url, options) => {
         if (url.startsWith("https://musicbrainz.org/")) {
             assert.ok(musicBrainz, "Unexpected MusicBrainz request");
@@ -93,7 +93,7 @@ test("Bingo batches distinct ISRCs, uses the earliest matching recording, and ca
         assert.equal(url.pathname, "/ws/2/recording");
         assert.equal(url.searchParams.get("query"), "isrc:(" + isrcs.slice(0, 49).join(" OR ") + ")");
         assert.equal(url.searchParams.get("limit"), "100");
-        assert.equal(options.headers.Authorization, undefined);
+        assert.equal(options.headers, undefined);
         return { ok: true, json: () => ({ count: 4, recordings: [
             { id: "026fa041-3917-4c73-9079-ed16e36f20f8", isrcs: [isrcs[0]], "first-release-date": "2000" },
             { id: "b6ba6e05-53b2-435a-939d-1033cf61bde6", isrcs: [isrcs[0]], "first-release-date": "1982" },
@@ -114,14 +114,15 @@ test("Bingo batches distinct ISRCs, uses the earliest matching recording, and ca
 
 test("Bingo keeps playable tracks with their Spotify year during MusicBrainz throttling", async () => {
     let queries = 0;
+    const failures = [];
     const { request } = services({
         ["tracks?ids=" + id]: { tracks: [
             null, { ...track, album: { release_date: "2020" }, external_ids: { isrc: "USSM19902990" } }
         ] }
     }, () => {
         queries++;
-        return { ok: false, status: 503, headers: new Headers({ "Retry-After": "30" }) };
-    });
+        return { ok: false, status: 503, headers: new Headers({ "Retry-After": "30", "Content-Length": "157" }) };
+    }, (type, stack, diagnostics) => failures.push({ type, ...diagnostics }));
     for (let attempt = 0; attempt < 2; attempt++) {
         const songs = await request("resolveForBingo", "", id);
         assert.equal(songs.length, 1);
@@ -129,6 +130,77 @@ test("Bingo keeps playable tracks with their Spotify year during MusicBrainz thr
         assert.equal(songs[0].recording, null);
     }
     assert.equal(queries, 1);
+    assert.equal(failures.length, 1);
+    const { duration_ms, request_url_bytes, ...diagnostics } = failures[0];
+    assert.ok(duration_ms >= 0);
+    assert.ok(request_url_bytes > 0);
+    assert.deepEqual(diagnostics, {
+        type: "Error", endpoint: "search", stage: "http", http_status: 503, retry_after_ms: 30000,
+        response_bytes: 157, batch_size: 1, page_limit: 100, page_offset: 0, attempt: 1, previous_status: null,
+    });
+});
+
+test("MusicBrainz diagnostics distinguish browser request failures from invalid JSON", async () => {
+    const responses = {
+        ["tracks?ids=" + id]: { tracks: [{ ...track, external_ids: { isrc: "QM7282022872" } }] }
+    };
+    const cases = [
+        [() => { throw new DOMException("Browser timeout", "TimeoutError"); }, "TimeoutError", "fetch", null],
+        [() => ({ ok: true, status: 200, json: () => { throw new SyntaxError("Invalid JSON"); } }), "SyntaxError", "decode", 200],
+    ];
+    for (const [musicBrainz, expectedType, expectedStage, expectedStatus] of cases) {
+        const failures = [];
+        const { request } = services(responses, musicBrainz, (type, stack, diagnostics) => {
+            failures.push([type, diagnostics.stage, diagnostics.http_status]);
+        });
+        const [song] = await request("resolveForBingo", "", id);
+        assert.equal(song.recording, null);
+        assert.deepEqual(failures, [[expectedType, expectedStage, expectedStatus]]);
+    }
+});
+
+test("Bingo retries a temporarily unavailable MusicBrainz search and resolves Dynamite by ISRC", async () => {
+    const isrc = "QM7282022872";
+    const requests = [];
+    const { request } = services({
+        ["tracks?ids=" + id]: { tracks: [{
+            ...track, name: "Dynamite", album: { release_date: "2020" }, external_ids: { isrc }
+        }] }
+    }, (url, options) => {
+        requests.push({ query: url.searchParams.get("query"), time: performance.now() });
+        assert.equal(options.headers, undefined);
+        if (requests.length === 1) return { ok: false, status: 503, headers: new Headers() };
+        return { ok: true, json: () => ({ count: 1, recordings: [{
+            id: "db965fe4-9e56-4fc7-837b-b2a0dcdb3206", isrcs: [isrc], "first-release-date": "2020-08-21"
+        }] }) };
+    });
+    const [song] = await request("resolveForBingo", "", id);
+    assert.deepEqual(song.recording, { id: "db965fe4-9e56-4fc7-837b-b2a0dcdb3206", firstReleaseDate: "2020-08-21" });
+    assert.deepEqual(requests.map(({ query }) => query), ["isrc:(" + isrc + ")", "isrc:(" + isrc + ")"]);
+    assert.ok(requests[1].time - requests[0].time >= 1000);
+});
+
+test("the reveal can recover an indexed search miss through the exact ISRC endpoint", async () => {
+    const isrc = "QM7282022872";
+    const recordingId = "db965fe4-9e56-4fc7-837b-b2a0dcdb3206";
+    const paths = [];
+    const { request } = services({
+        ["tracks?ids=" + id]: { tracks: [{ ...track, external_ids: { isrc } }] }
+    }, url => {
+        paths.push(url.pathname);
+        if (url.pathname === "/ws/2/recording") {
+            return { ok: true, json: () => ({ count: 0, recordings: [] }) };
+        }
+        return { ok: true, json: () => ({ isrc, recordings: [{
+            id: recordingId, "first-release-date": "2020-08-21"
+        }] }) };
+    });
+    const [song] = await request("resolveForBingo", "", id);
+    assert.equal(song.recording, null);
+    const recording = { id: recordingId, firstReleaseDate: "2020-08-21" };
+    assert.deepEqual(await request("recordingForTrack", "", id), recording);
+    assert.deepEqual(await request("recordingForTrack", "", id), recording);
+    assert.deepEqual(paths, ["/ws/2/recording", "/ws/2/isrc/" + isrc]);
 });
 
 test("Bingo spaces MusicBrainz requests and searches additional result pages", async () => {

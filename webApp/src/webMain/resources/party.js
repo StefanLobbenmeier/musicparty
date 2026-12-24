@@ -8,9 +8,82 @@
         operation, error?.name || "Error", error?.stack || "", 0, "", "",
     );
     const recordingCache = new Map();
+    const searchMisses = new Set();
+    const trackIsrcs = new Map();
     let recordingRequests = Promise.resolve();
     let nextRecordingRequest = 0;
     let recordingBackoffUntil = 0;
+
+    class MusicBrainzRequestError extends Error {
+        constructor(cause, diagnostics) {
+            super("MusicBrainz lookup failed", { cause });
+            this.diagnostics = diagnostics;
+        }
+    }
+
+    async function fetchRecordingPage(path, lookup) {
+        const url = "https://musicbrainz.org/ws/2/" + path;
+        let previousStatus = null;
+        for (let attempt = 1; ; attempt++) {
+            const wait = nextRecordingRequest - Date.now();
+            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+            const startedAt = Date.now();
+            nextRecordingRequest = startedAt + 1100;
+            const diagnostics = {
+                ...lookup, attempt, previous_status: previousStatus, request_url_bytes: url.length,
+                stage: "fetch", http_status: null, response_bytes: null, retry_after_ms: null,
+            };
+
+            try {
+                // Let the browser send its own User-Agent so the cross-origin GET needs no preflight.
+                const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+                diagnostics.http_status = response.status;
+                const contentLength = response.headers?.get("Content-Length");
+                if (/^\d+$/.test(contentLength)) diagnostics.response_bytes = Number(contentLength);
+                if (response.ok) {
+                    diagnostics.stage = "decode";
+                    const page = await response.json();
+                    if (!Array.isArray(page?.recordings) ||
+                        (lookup.endpoint === "search" && !Number.isSafeInteger(page.count))) {
+                        throw new TypeError("Invalid MusicBrainz response");
+                    }
+                    return page;
+                }
+                if (lookup.endpoint === "isrc" && response.status === 404) return null;
+
+                diagnostics.stage = "http";
+                if (response.status === 429 || response.status === 503) {
+                    const retryAfter = response.headers.get("Retry-After");
+                    const now = Date.now();
+                    const retryTime = /^\d+$/.test(retryAfter) ? now + Number(retryAfter) * 1000 : Date.parse(retryAfter);
+                    if (Number.isFinite(retryTime)) diagnostics.retry_after_ms = Math.max(0, retryTime - now);
+                    const delay = diagnostics.retry_after_ms ?? (response.status === 503 ? 1100 : 5000);
+                    if (attempt === 1 && delay <= 2000) {
+                        previousStatus = response.status;
+                        nextRecordingRequest = Math.max(nextRecordingRequest, now + delay);
+                        continue;
+                    }
+                    recordingBackoffUntil = now + Math.max(5000, delay);
+                }
+                throw new Error("MusicBrainz request failed");
+            } catch (error) {
+                throw new MusicBrainzRequestError(error, { ...diagnostics, duration_ms: Date.now() - startedAt });
+            }
+        }
+    }
+
+    function earlierRecording(previous, recording) {
+        if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(recording.id)) return previous;
+        const date = recording["first-release-date"];
+        const firstReleaseDate = /^(?!0000)\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date)
+            ? date : null;
+        const oldDate = previous?.firstReleaseDate;
+        // A partial date sorts after more precise dates in the same year or month.
+        if (!previous || (firstReleaseDate && (!oldDate || firstReleaseDate + "~" < oldDate + "~"))) {
+            return { id: recording.id, firstReleaseDate };
+        }
+        return previous;
+    }
 
     async function searchRecordings(isrcs) {
         const limit = 100;
@@ -18,58 +91,66 @@
         const matches = new Map(isrcs.map(isrc => [isrc, null]));
         let count = 0;
         for (let offset = 0; offset === 0 || offset < count; offset += limit) {
-            const wait = nextRecordingRequest - Date.now();
-            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-            nextRecordingRequest = Date.now() + 1100;
             const params = new URLSearchParams({ query, fmt: "json", limit, offset });
-            const response = await fetch("https://musicbrainz.org/ws/2/recording?" + params, {
-                headers: { "User-Agent": "MusicParty/1.0 (https://github.com/StefanLobbenmeier/musicparty)" },
-                signal: AbortSignal.timeout(6000),
+            const page = await fetchRecordingPage("recording?" + params, {
+                endpoint: "search", batch_size: isrcs.length, page_limit: limit, page_offset: offset,
             });
-            if (!response.ok) {
-                if (response.status === 429 || response.status === 503) {
-                    const retryAfter = response.headers.get("Retry-After");
-                    const retryTime = /^\d+$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter);
-                    recordingBackoffUntil = Math.max(Date.now() + 5000, retryTime || 0);
-                }
-                throw new Error("MusicBrainz request failed (" + response.status + ").");
-            }
-            const page = await response.json();
             count = page.count;
             for (const recording of page.recordings) {
-                if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(recording.id)) continue;
-                const date = recording["first-release-date"];
-                const firstReleaseDate = /^(?!0000)\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date)
-                    ? date : null;
                 for (const isrc of recording.isrcs || []) {
-                    if (!matches.has(isrc)) continue;
-                    const previous = matches.get(isrc);
-                    const oldDate = previous?.firstReleaseDate;
-                    // A partial date sorts after more precise dates in the same year or month.
-                    if (!previous || (firstReleaseDate && (!oldDate || firstReleaseDate + "~" < oldDate + "~"))) {
-                        matches.set(isrc, { id: recording.id, firstReleaseDate });
-                    }
+                    if (matches.has(isrc)) matches.set(isrc, earlierRecording(matches.get(isrc), recording));
                 }
             }
         }
-        for (const [isrc, recording] of matches) recordingCache.set(isrc, recording);
+        for (const [isrc, recording] of matches) {
+            if (recording) recordingCache.set(isrc, recording);
+            else searchMisses.add(isrc);
+        }
     }
 
-    async function attachRecordings(songs) {
-        const isrcs = [...new Set(songs.map(({ isrc }) => isrc).filter(isrc => isrcPattern.test(isrc)))];
+    function queueRecordingLookup(run) {
         const lookup = recordingRequests.then(async () => {
-            const missing = isrcs.filter(isrc => !recordingCache.has(isrc)).sort();
-            if (!missing.length || Date.now() < recordingBackoffUntil) return;
+            if (Date.now() < recordingBackoffUntil) return;
             try {
-                await searchRecordings(missing);
+                await run();
             } catch (error) {
                 recordingBackoffUntil = Math.max(recordingBackoffUntil, Date.now() + 5000);
-                reportException("browser.musicbrainz", error);
+                if (error instanceof MusicBrainzRequestError) {
+                    window.MusicPartyTelemetry?.captureMusicBrainz?.(
+                        error.cause?.name || "Error", error.cause?.stack || "", error.diagnostics,
+                    );
+                } else {
+                    reportException("browser.musicbrainz", error);
+                }
             }
         });
         recordingRequests = lookup;
-        await lookup;
+        return lookup;
+    }
+
+    async function attachRecordings(songs) {
+        const isrcs = new Set();
+        for (const { track, isrc } of songs) {
+            if (!isrcPattern.test(isrc)) continue;
+            trackIsrcs.set(track.id, isrc);
+            isrcs.add(isrc);
+        }
+        await queueRecordingLookup(async () => {
+            const missing = [...isrcs].filter(isrc => !recordingCache.has(isrc) && !searchMisses.has(isrc)).sort();
+            if (missing.length) await searchRecordings(missing);
+        });
         return songs.map(({ track, isrc }) => ({ ...track, recording: recordingCache.get(isrc) || null }));
+    }
+
+    async function recordingForTrack(id) {
+        const isrc = trackIsrcs.get(id);
+        if (!isrc) return null;
+        await queueRecordingLookup(async () => {
+            if (recordingCache.has(isrc)) return;
+            const result = await fetchRecordingPage("isrc/" + isrc + "?fmt=json", { endpoint: "isrc", batch_size: 1 });
+            recordingCache.set(isrc, result?.recordings.reduce(earlierRecording, null) ?? null);
+        });
+        return recordingCache.get(isrc) || null;
     }
 
     function scannedId(raw) {
@@ -261,7 +342,8 @@
         reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
         request(token, operation, kind, value, name, done) {
             const result = operation === "library" ? library(value) :
-                operation === "artwork" ? artwork(value) : catalog(token, operation, kind, value, name);
+                operation === "artwork" ? artwork(value) :
+                operation === "recordingForTrack" ? recordingForTrack(value) : catalog(token, operation, kind, value, name);
             result.then(data => done(JSON.stringify(data), ""), error => {
                 reportException("browser." + operation, error);
                 done("", error.message || "Try again.");

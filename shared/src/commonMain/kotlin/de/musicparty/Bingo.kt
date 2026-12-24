@@ -275,7 +275,7 @@ internal fun ColumnScope.Bingo(
         } else {
             Cover(services, song.artwork, Modifier.fillMaxWidth(.62f))
             Text("${song.title} · ${song.credits}", textAlign = TextAlign.Center)
-            ReleaseDetails(current)
+            ReleaseDetails(current, services)
             if (!classic && current.category == Category.Year) {
                 val year = requireNotNull(song.releaseYear)
                 Text("Accept ${year - 3}–${year + 3}", color = Mist)
@@ -303,28 +303,50 @@ internal fun ColumnScope.Bingo(
 }
 
 @Composable
-private fun ReleaseDetails(round: Round) {
+private fun ReleaseDetails(round: Round, services: PartyServices) {
     val song = round.song
-    val recording = song.recording
+    var recording by remember(round) { mutableStateOf(song.recording) }
+    var expanded by remember(round) { mutableStateOf(false) }
+    var lookingUp by remember(round) { mutableStateOf(false) }
+    LaunchedEffect(round, expanded) {
+        if (expanded && recording == null) {
+            lookingUp = true
+            try {
+                recording = attempt({}) { services.recordingForTrack(song.id) }
+            } finally {
+                lookingUp = false
+            }
+        }
+    }
     val firstRelease = recording?.firstReleaseDate
     val label = when {
         firstRelease != null -> firstRelease
         song.year != null -> "${song.year} · Spotify"
         else -> "Release date unavailable"
     }
-    var expanded by remember(round) { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     TextButton(onClick = { expanded = !expanded }) {
         Text("$label ${if (expanded) "▴" else "▾"}")
     }
     if (expanded) {
         Text("Spotify album year · ${song.year ?: "Unavailable"}", color = Mist)
-        if (recording != null) {
-            TextButton(onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${recording.id}") }) {
+        val match = recording
+        if (match != null) {
+            TextButton(onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${match.id}") }) {
                 Text("Open MusicBrainz recording")
             }
+        } else if (lookingUp) {
+            Text("Checking MusicBrainz…", color = Mist)
         } else {
-            Text("No MusicBrainz recording available", color = Mist)
+            Text("MusicBrainz match unavailable", color = Mist)
+            TextButton(onClick = {
+                val query = "${song.title} ${song.credits}".encodeToByteArray().joinToString("") { byte ->
+                    "%" + byte.toUByte().toString(16).padStart(2, '0')
+                }
+                uriHandler.openUri("https://musicbrainz.org/search?type=recording&query=$query")
+            }) {
+                Text("Search MusicBrainz")
+            }
         }
     }
 }
