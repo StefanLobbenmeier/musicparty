@@ -71,7 +71,10 @@
 
         async connect(reconnect = false) {
             if (this.closed || (this.ready && !reconnect)) return;
-            if (this.connecting) await this.connecting;
+            if (this.connecting) {
+                if (!reconnect) return this.connecting;
+                await this.connecting;
+            }
             if (this.closed || this.connecting || (this.ready && !reconnect)) return;
             this.connecting = this.connectPlayer(reconnect);
             try {
@@ -89,21 +92,23 @@
                 if (this.closed) return;
                 phase = "connect";
                 this.player ??= this.createPlayer();
-                if (reconnect) {
+                if (reconnect || this.authenticationFailed) {
                     // Keep the SDK instance loaded while refreshing its Spotify Connect registration.
                     this.ready = false;
                     this.reconnecting = true;
                     await this.player.disconnect();
                     if (this.closed) return;
                 }
-                if (!await this.player.connect() && !this.closed && !this.ready) {
+                this.refreshTokenOnConnect = this.authenticationFailed;
+                this.authenticationFailed = false;
+                if (!await this.player.connect() && !this.closed && !this.ready && !this.authenticationFailed) {
                     this.reportError("connect_returned_false");
                     this.onStatus("player_unavailable", "Spotify could not connect the browser player. Try again.");
                     this.retryConnection();
                 }
             } catch (error) {
                 this.reportError(phase, error);
-                if (!this.closed) {
+                if (!this.closed && !this.authenticationFailed) {
                     this.onStatus("player_unavailable", error?.message || "Could not connect the Spotify player.");
                     this.retryConnection();
                 }
@@ -123,13 +128,21 @@
         }
 
         createPlayer() {
-            const player = new Spotify.Player({ name: this.name, getOAuthToken: this.requestToken });
+            const player = new Spotify.Player({
+                name: this.name,
+                getOAuthToken: send => {
+                    const refresh = Boolean(this.refreshTokenOnConnect);
+                    this.refreshTokenOnConnect = false;
+                    this.requestToken(refresh, send);
+                },
+            });
             const onStatus = (event, detail) => {
                 if (!this.closed) this.onStatus(event, detail);
             };
             player.addListener("ready", ({ device_id }) => {
-                if (this.closed) return;
+                if (this.closed || this.authenticationFailed) return;
                 this.ready = true;
+                this.authenticationRetried = false;
                 this.retryDelay = 5000;
                 clearTimeout(this.retryTimer);
                 onStatus("ready", device_id);
@@ -137,14 +150,13 @@
             const failures = {
                 not_ready: "The Spotify player went offline. Try again.",
                 initialization_error: "This browser could not initialize Spotify audio.",
-                authentication_error: "Spotify rejected the player session. Disconnect and connect again.",
                 account_error: "In-browser playback requires Spotify Premium.",
                 playback_error: "Spotify could not play this track in the browser.",
             };
             for (const [event, message] of Object.entries(failures)) {
                 player.addListener(event, error => {
                     if (this.closed) return;
-                    if (this.reconnecting && !this.ready && event === "not_ready") return;
+                    if ((this.reconnecting || this.authenticationFailed) && !this.ready && event === "not_ready") return;
                     if (event === "playback_error" &&
                         /\bNotAllowedError\b|user didn.t interact with the document/i.test(error?.message || "")) {
                         this.reportError("playback_autoplay_blocked");
@@ -157,6 +169,20 @@
                     onStatus(event === "playback_error" ? event : "player_unavailable", message);
                 });
             }
+            player.addListener("authentication_error", () => {
+                if (this.closed || this.authenticationFailed) return;
+                this.ready = false;
+                this.authenticationFailed = true;
+                clearTimeout(this.retryTimer);
+                this.reportError("authentication_error");
+                if (this.authenticationRetried) {
+                    onStatus("player_unavailable", "Spotify rejected the player session. Disconnect and connect again.");
+                    return;
+                }
+                this.authenticationRetried = true;
+                onStatus("player_reconnecting", "");
+                this.retryTimer = setTimeout(() => this.reconnect(), 0);
+            });
             player.addListener("autoplay_failed", () => onStatus("autoplay_failed", ""));
             let generation = 0;
             let activeUri;
