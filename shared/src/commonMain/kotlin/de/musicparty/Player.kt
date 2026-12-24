@@ -37,7 +37,8 @@ internal fun Scanner(
         message = "Finding track…"
         scope.launch {
             val song = attempt({ message = it }) {
-                val track = services.resolve(id) ?: error("Track unavailable. Try another code.")
+                val track = services.resolveForBingo(listOf(id)).firstOrNull()
+                    ?: error("Track unavailable. Try another code.")
                 validate(track)?.let { error(it) }
                 track
             }

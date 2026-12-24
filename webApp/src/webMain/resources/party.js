@@ -1,11 +1,76 @@
 // Browser services shared by the Kotlin/JS and Kotlin/Wasm entry points.
 (() => {
     const idPattern = /^[A-Za-z0-9]{22}$/;
+    const isrcPattern = /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/;
     const api = "https://api.spotify.com/v1/";
     const image = item => item?.images?.[0]?.url || "";
     const reportException = (operation, error) => window.MusicPartyTelemetry?.capture(
         operation, error?.name || "Error", error?.stack || "", 0, "", "",
     );
+    const recordingCache = new Map();
+    let recordingRequests = Promise.resolve();
+    let nextRecordingRequest = 0;
+    let recordingBackoffUntil = 0;
+
+    async function searchRecordings(isrcs) {
+        const limit = 100;
+        const query = "isrc:(" + isrcs.join(" OR ") + ")";
+        const matches = new Map(isrcs.map(isrc => [isrc, null]));
+        let count = 0;
+        for (let offset = 0; offset === 0 || offset < count; offset += limit) {
+            const wait = nextRecordingRequest - Date.now();
+            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+            nextRecordingRequest = Date.now() + 1100;
+            const params = new URLSearchParams({ query, fmt: "json", limit, offset });
+            const response = await fetch("https://musicbrainz.org/ws/2/recording?" + params, {
+                headers: { "User-Agent": "MusicParty/1.0 (https://github.com/StefanLobbenmeier/musicparty)" },
+                signal: AbortSignal.timeout(6000),
+            });
+            if (!response.ok) {
+                if (response.status === 429 || response.status === 503) {
+                    const retryAfter = response.headers.get("Retry-After");
+                    const retryTime = /^\d+$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter);
+                    recordingBackoffUntil = Math.max(Date.now() + 5000, retryTime || 0);
+                }
+                throw new Error("MusicBrainz request failed (" + response.status + ").");
+            }
+            const page = await response.json();
+            count = page.count;
+            for (const recording of page.recordings) {
+                if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(recording.id)) continue;
+                const date = recording["first-release-date"];
+                const firstReleaseDate = /^(?!0000)\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date)
+                    ? date : null;
+                for (const isrc of recording.isrcs || []) {
+                    if (!matches.has(isrc)) continue;
+                    const previous = matches.get(isrc);
+                    const oldDate = previous?.firstReleaseDate;
+                    // A partial date sorts after more precise dates in the same year or month.
+                    if (!previous || (firstReleaseDate && (!oldDate || firstReleaseDate + "~" < oldDate + "~"))) {
+                        matches.set(isrc, { id: recording.id, firstReleaseDate });
+                    }
+                }
+            }
+        }
+        for (const [isrc, recording] of matches) recordingCache.set(isrc, recording);
+    }
+
+    async function attachRecordings(songs) {
+        const isrcs = [...new Set(songs.map(({ isrc }) => isrc).filter(isrc => isrcPattern.test(isrc)))];
+        const lookup = recordingRequests.then(async () => {
+            const missing = isrcs.filter(isrc => !recordingCache.has(isrc)).sort();
+            if (!missing.length || Date.now() < recordingBackoffUntil) return;
+            try {
+                await searchRecordings(missing);
+            } catch (error) {
+                recordingBackoffUntil = Math.max(recordingBackoffUntil, Date.now() + 5000);
+                reportException("browser.musicbrainz", error);
+            }
+        });
+        recordingRequests = lookup;
+        await lookup;
+        return songs.map(({ track, isrc }) => ({ ...track, recording: recordingCache.get(isrc) || null }));
+    }
 
     function scannedId(raw) {
         const input = raw.trim();
@@ -67,6 +132,19 @@
                         (count != null ? count + " tracks" : item.owner?.display_name || "Artist")
                 };
             }).filter(Boolean);
+        }
+        if (operation === "resolveForBingo") {
+            if (!value) return [];
+            const ids = [...new Set(value.split(","))];
+            if (ids.length > 50 || !ids.every(id => idPattern.test(id))) {
+                throw new Error("Invalid Spotify track batch.");
+            }
+            const { tracks } = await get("tracks?" + new URLSearchParams({ ids: ids.join(",") }));
+            const available = tracks.flatMap(track => {
+                const playable = song(track);
+                return playable ? [{ track: playable, isrc: track.external_ids?.isrc?.toUpperCase() }] : [];
+            });
+            return attachRecordings(available);
         }
         if (!idPattern.test(value)) throw new Error("Invalid Spotify identifier.");
         if (operation === "resolve") return song(await get("tracks/" + value, [404]));

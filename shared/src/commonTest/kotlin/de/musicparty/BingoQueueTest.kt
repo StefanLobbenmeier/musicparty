@@ -11,40 +11,42 @@ class BingoQueueTest {
         Song("$id", "Song $id", listOf(Artist("$artist", "Artist $artist")))
 
     @Test
-    fun checksFiveTracksAndUsesTheBatchBeforeCheckingMore() = runTest {
+    fun checksFiftyTracksAndUsesTheBatchBeforeCheckingMore() = runTest {
         val tracks = List(4000) { song(it) }.associateBy { it.id }
         val queue = BingoQueue(tracks.values.toList(), "spotify")
         val checked = mutableListOf<String>()
-        val resolve: suspend (String) -> Song? = { id ->
-            checked += id
-            tracks.getValue(id)
+        val resolve: suspend (List<String>) -> List<Song> = { ids ->
+            checked += ids
+            ids.map(tracks::getValue)
         }
 
         var previous: Song? = null
-        repeat(5) {
+        repeat(50) {
             previous = assertNotNull(queue.next(previous, resolve))
-            assertEquals(5, checked.size)
+            assertEquals(50, checked.size)
         }
         assertNotNull(queue.next(previous, resolve))
-        assertEquals(10, checked.size)
-        assertEquals(10, checked.distinct().size)
+        assertEquals(100, checked.size)
+        assertEquals(100, checked.distinct().size)
     }
 
     @Test
     fun skipsUnavailableBatchesAndStopsAtTheEndOfThePlaylist() = runTest {
-        val tracks = List(12) { song(it) }.associateBy { it.id }
+        val tracks = List(112) { song(it) }.associateBy { it.id }
         val queue = BingoQueue(tracks.values.toList(), "spotify")
         val checked = mutableListOf<String>()
-        val resolve: suspend (String) -> Song? = { id ->
-            checked += id
-            tracks[id].takeIf { checked.size == 6 }
+        val resolve: suspend (List<String>) -> List<Song> = { ids ->
+            ids.mapNotNull { id ->
+                checked += id
+                tracks[id].takeIf { checked.size == 51 }
+            }
         }
 
         val first = assertNotNull(queue.next(null, resolve))
-        assertEquals(10, checked.size)
+        assertEquals(100, checked.size)
         assertNull(queue.next(first, resolve))
-        assertEquals(12, checked.size)
-        assertEquals(12, checked.distinct().size)
+        assertEquals(112, checked.size)
+        assertEquals(112, checked.distinct().size)
     }
 
     @Test
@@ -52,13 +54,15 @@ class BingoQueueTest {
         val tracks = List(10) { song(it, artist = if (it < 7) 1 else 2) }.associateBy { it.id }
         val queue = BingoQueue(tracks.values.toList(), "spotify")
         var skipped = false
-        val resolve: suspend (String) -> Song? = { id ->
-            val track = tracks.getValue(id)
-            if (track.artists.first().id == "2" && !skipped) {
-                skipped = true
-                null
-            } else {
-                track
+        val resolve: suspend (List<String>) -> List<Song> = { ids ->
+            ids.mapNotNull { id ->
+                val track = tracks.getValue(id)
+                if (track.artists.first().id == "2" && !skipped) {
+                    skipped = true
+                    null
+                } else {
+                    track
+                }
             }
         }
 
@@ -77,13 +81,15 @@ class BingoQueueTest {
         val tracks = List(8) { song(it, artist = 1) }.associateBy { it.id }
         val queue = BingoQueue(tracks.values.toList(), "spotify")
         var checked = 0
-        val resolve: suspend (String) -> Song? = { id ->
-            checked++
-            tracks[id].takeIf { checked > 1 }
+        val resolve: suspend (List<String>) -> List<Song> = { ids ->
+            ids.mapNotNull { id ->
+                checked++
+                tracks[id].takeIf { checked > 1 }
+            }
         }
 
         val first = assertNotNull(queue.next(null, resolve))
         assertNull(queue.next(first, resolve))
-        assertEquals(5, checked)
+        assertEquals(8, checked)
     }
 }
