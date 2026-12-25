@@ -58,19 +58,47 @@ interface PartyServices {
     suspend fun artwork(url: String): String
 }
 
-fun queue(songs: List<Song>, random: Random = Random.Default): List<Song> {
-    val groups = songs.distinctBy { it.key }.groupBy { it.artists.first().id }
-        .mapValues { it.value.shuffled(random).toMutableList() }.toMutableMap()
+fun queue(songs: List<Song>, random: Random = Random.Default): List<Song> =
+    orderBingoTracks(songs.distinctBy { it.key }.shuffled(random), previous = null)
+
+internal fun orderBingoTracks(songs: List<Song>, previous: Song?): List<Song> {
+    val remaining = songs.toMutableList()
+    val artists = songs.groupingBy { it.artists.first().id }.eachCount()
+    val years = songs.mapNotNull { it.releaseYear }.groupingBy { it }.eachCount()
+    val playedArtists = mutableMapOf<String, Int>()
+    val playedYears = mutableMapOf<Int, Int>()
+    var lastArtist = previous?.artists?.first()?.id
+    var lastYear = previous?.releaseYear
+
     return buildList {
-        var previous: String? = null
-        while (groups.isNotEmpty()) {
-            val candidates = groups.keys.filter { it != previous }
-            val largest = candidates.maxOfOrNull { groups.getValue(it).size } ?: break
-            val artist = candidates.filter { groups.getValue(it).size == largest }.random(random)
-            val group = groups.getValue(artist)
-            add(group.removeLast())
-            if (group.isEmpty()) groups.remove(artist)
-            previous = artist
+        while (remaining.isNotEmpty()) {
+            val position = size + 1L
+            val next = remaining.asSequence()
+                .filter { it.artists.first().id != lastArtist }
+                .maxWithOrNull(compareBy<Song> { song ->
+                    // A majority artist needs this slot to leave room for its other tracks.
+                    val artist = song.artists.first().id
+                    artists.getValue(artist) - playedArtists.getOrElse(artist) { 0 } > remaining.size / 2
+                }.thenBy { it.releaseYear == null || it.releaseYear != lastYear }
+                    .thenBy { song ->
+                        // Prefer artists and years that are furthest behind their share of the batch.
+                        val artist = song.artists.first().id
+                        val artistGap = position * artists.getValue(artist) -
+                            playedArtists.getOrElse(artist) { 0 }.toLong() * songs.size
+                        val yearGap = song.releaseYear?.let { year ->
+                            position * years.getValue(year) - playedYears.getOrElse(year) { 0 }.toLong() * songs.size
+                        } ?: 0L
+                        artistGap + yearGap
+                    }) ?: break
+
+            add(next)
+            remaining.remove(next)
+            val artist = next.artists.first().id
+            val year = next.releaseYear
+            playedArtists[artist] = playedArtists.getOrElse(artist) { 0 } + 1
+            if (year != null) playedYears[year] = playedYears.getOrElse(year) { 0 } + 1
+            lastArtist = artist
+            lastYear = year
         }
     }
 }

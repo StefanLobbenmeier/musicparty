@@ -1,14 +1,11 @@
 package de.musicparty
 
+import kotlin.random.Random
+
 private const val BatchSize = 50
 
-internal class BingoQueue(tracks: List<Song>, providerId: String) {
-    private val pending = tracks.filter { it.provider == providerId }.distinctBy { it.key }.let { candidates ->
-        val ordered = queue(candidates)
-        val orderedKeys = ordered.mapTo(mutableSetOf()) { it.key }
-        // Keep surplus tracks in case an earlier song by the same artist is unavailable.
-        ordered + candidates.filterNot { it.key in orderedKeys }.shuffled()
-    }
+internal class BingoQueue(tracks: List<Song>, providerId: String, random: Random = Random.Default) {
+    private val pending = tracks.filter { it.provider == providerId }.distinctBy { it.key }.shuffled(random)
     private val ready = mutableListOf<Song>()
     private val resolvedKeys = mutableSetOf<String>()
     private var checked = 0
@@ -23,7 +20,7 @@ internal class BingoQueue(tracks: List<Song>, providerId: String) {
         resolve: suspend (List<String>) -> List<Song>,
         accepts: (Song) -> Boolean = { true },
     ): Song? {
-        ready.removeAll { !accepts(it) }
+        if (ready.removeAll { !accepts(it) }) reorderReady(previous)
         while (hasNext(previous, accepts)) {
             val next = ready.indexOfFirst { it.canFollow(previous) }
             if (next >= 0) return ready.removeAt(next)
@@ -32,8 +29,17 @@ internal class BingoQueue(tracks: List<Song>, providerId: String) {
             val available = resolve(pending.subList(checked, end).map { it.id })
             ready += available.filter { accepts(it) && resolvedKeys.add(it.key) }
             checked = end
+            reorderReady(previous)
         }
         return null
+    }
+
+    private fun reorderReady(previous: Song?) {
+        val ordered = orderBingoTracks(ready, previous)
+        val orderedKeys = ordered.mapTo(mutableSetOf()) { it.key }
+        // Keep tracks that can only be separated by songs from a later batch.
+        ready.removeAll { it.key in orderedKeys }
+        ready.addAll(0, ordered)
     }
 
     private fun Song.canFollow(previous: Song?) =
