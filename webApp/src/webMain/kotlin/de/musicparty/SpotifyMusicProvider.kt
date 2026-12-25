@@ -8,6 +8,7 @@ import com.adamratzman.spotify.getSpotifyPkceAuthorizationUrl
 import com.adamratzman.spotify.getSpotifyPkceCodeChallenge
 import com.adamratzman.spotify.getSpotifyPkceCodeVerifier
 import com.adamratzman.spotify.models.PlayableUri
+import com.adamratzman.spotify.models.SpotifyRatelimitedException
 import com.adamratzman.spotify.models.Token
 import com.adamratzman.spotify.spotifyClientPkceApi
 import js.string.JsStrings.toKotlinString
@@ -561,7 +562,7 @@ internal class SpotifyMusicProvider(
                 }
             },
             onError = { operation, type, stack ->
-                MusicPartyTelemetry.capture("spotify.sdk.$operation", type, stack, 0, "browser", playbackMode(playbackRequest))
+                MusicPartyTelemetry.capture("spotify.sdk.$operation", type, stack, 0, "browser", playbackMode(playbackRequest), "")
             },
             onTrack = { uri, title, paused, position ->
                 val request = playbackRequest
@@ -668,9 +669,10 @@ internal class SpotifyMusicProvider(
         val status = when (error) {
             is SpotifyException.BadRequestException -> error.statusCode
             is SpotifyException.ReAuthenticationNeededException -> error.statusCode
+            is SpotifyRatelimitedException -> 429
             else -> null
         }
-        reportException(operation, error, status, output, playbackMode(request))
+        reportException(operation, error, status, output, playbackMode(request), spotifyReason = spotifyErrorReason(error).orEmpty())
     }
 
     private class BrowserPlayerFailure(message: String) : IllegalStateException(message)
@@ -704,6 +706,42 @@ internal class SpotifyMusicProvider(
             SpotifyScope.UserReadEmail,
         )
     }
+}
+
+private val spotifyReasonCode = Regex("[A-Z]{2,20}(?:_[A-Z0-9]+)*|[a-z]+(?:_[a-z0-9]+)+")
+private val spotifyErrorMessages = listOf(
+    "Premium required",
+    "Player command failed: Premium required",
+    "Player command failed: Restriction violated",
+    "Player command failed: No active device found",
+    "Player command failed: Device not found",
+    "Player command failed: Track not playable",
+    "Player command failed: Cannot play track",
+    "No active device found",
+    "Device not found",
+    "Track not found",
+    "Insufficient client scope",
+    "The access token expired",
+    "Invalid access token",
+    "API rate limit exceeded",
+)
+
+internal fun spotifyErrorReason(error: Throwable): String? {
+    val response = when (error) {
+        is SpotifyException.BadRequestException -> error
+        is SpotifyException.ReAuthenticationNeededException -> error.cause as? SpotifyException.BadRequestException
+        else -> null
+    } ?: return null
+    val status = response.statusCode ?: return null
+    val reason = response.reason?.substringBefore(" URL: ")?.trim()
+    if (reason != null && reason.length <= 64 && spotifyReasonCode.matches(reason)) return reason
+
+    // The dependency can include credentials, full URLs, or raw bodies in its exception message.
+    // Only keep recognized Spotify messages when the response has no usable reason code.
+    val prefix = "Received Status Code $status. Error cause: "
+    val message = response.message?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix) ?: return null
+    val description = response.reason?.let { message.removeSuffix(". Reason: $it") } ?: message
+    return spotifyErrorMessages.firstOrNull { it.equals(description.trim().trimEnd('.'), ignoreCase = true) }
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)
