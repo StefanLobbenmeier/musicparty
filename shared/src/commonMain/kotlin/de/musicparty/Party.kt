@@ -7,7 +7,16 @@ import kotlin.random.Random
 data class Artist(val id: String, val name: String)
 
 @Serializable
-data class Recording(val id: String, val firstReleaseDate: String? = null)
+data class OriginalRelease(val id: String, val firstReleaseDate: String)
+
+@Serializable
+data class Recording(
+    val id: String,
+    val firstReleaseDate: String? = null,
+    val originalRelease: OriginalRelease? = null,
+) {
+    val gameReleaseDate get() = originalRelease?.firstReleaseDate ?: firstReleaseDate
+}
 
 @Serializable
 data class Song(
@@ -22,7 +31,7 @@ data class Song(
 ) {
     val key get() = "$provider:$id"
     val credits get() = artists.joinToString { it.name }
-    val releaseYear get() = recording?.firstReleaseDate?.substringBefore('-')?.toIntOrNull() ?: year
+    val releaseYear get() = recording?.gameReleaseDate?.substringBefore('-')?.toIntOrNull() ?: year
 }
 
 @Serializable

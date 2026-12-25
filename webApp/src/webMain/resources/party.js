@@ -2,14 +2,18 @@
 (() => {
     const idPattern = /^[A-Za-z0-9]{22}$/;
     const isrcPattern = /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/;
+    const mbidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+    const exactDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const remasterPattern = /\s[-–—]\s.*\bremaster(?:ed)?\b|\([^)]*\bremaster(?:ed)?\b/i;
     const api = "https://api.spotify.com/v1/";
     const image = item => item?.images?.[0]?.url || "";
     const reportException = (operation, error) => window.MusicPartyTelemetry?.capture(
         operation, error?.name || "Error", error?.stack || "", 0, "", "",
     );
     const recordingCache = new Map();
+    const originalReleaseCache = new Map();
     const searchMisses = new Set();
-    const trackIsrcs = new Map();
+    const trackRecordingKeys = new Map();
     let recordingRequests = Promise.resolve();
     let nextRecordingRequest = 0;
     let recordingBackoffUntil = 0;
@@ -21,7 +25,7 @@
         }
     }
 
-    async function fetchRecordingPage(path, lookup) {
+    async function fetchMusicBrainz(path, lookup) {
         const url = "https://musicbrainz.org/ws/2/" + path;
         let previousStatus = null;
         for (let attempt = 1; ; attempt++) {
@@ -43,8 +47,11 @@
                 if (response.ok) {
                     diagnostics.stage = "decode";
                     const page = await response.json();
-                    if (!Array.isArray(page?.recordings) ||
-                        (lookup.endpoint === "search" && !Number.isSafeInteger(page.count))) {
+                    const valid = lookup.endpoint === "isrc" ? Array.isArray(page?.recordings)
+                        : lookup.endpoint === "search" || lookup.endpoint === "session-search"
+                            ? Array.isArray(page?.recordings) && Number.isSafeInteger(page.count)
+                            : mbidPattern.test(page?.id) && Array.isArray(page.relations);
+                    if (!valid) {
                         throw new TypeError("Invalid MusicBrainz response");
                     }
                     return page;
@@ -73,7 +80,7 @@
     }
 
     function earlierRecording(previous, recording) {
-        if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(recording.id)) return previous;
+        if (!mbidPattern.test(recording.id)) return previous;
         const date = recording["first-release-date"];
         const firstReleaseDate = /^(?!0000)\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(date)
             ? date : null;
@@ -92,7 +99,7 @@
         let count = 0;
         for (let offset = 0; offset === 0 || offset < count; offset += limit) {
             const params = new URLSearchParams({ query, fmt: "json", limit, offset });
-            const page = await fetchRecordingPage("recording?" + params, {
+            const page = await fetchMusicBrainz("recording?" + params, {
                 endpoint: "search", batch_size: isrcs.length, page_limit: limit, page_offset: offset,
             });
             count = page.count;
@@ -105,6 +112,59 @@
         for (const [isrc, recording] of matches) {
             if (recording) recordingCache.set(isrc, recording);
             else searchMisses.add(isrc);
+        }
+    }
+
+    async function findOriginalRelease(match) {
+        const recording = await fetchMusicBrainz("recording/" + match.id + "?fmt=json&inc=work-rels+artist-credits", {
+            endpoint: "recording",
+        });
+        const artistIds = entry => (entry["artist-credit"] || []).map(credit => credit.artist?.id).sort().join(",");
+        const artists = artistIds(recording);
+        const sessions = recording.relations.filter(relation =>
+            relation.type === "performance" && mbidPattern.test(relation.work?.id) &&
+            !relation.attributes?.length && exactDatePattern.test(relation.begin) && relation.begin === relation.end);
+        if (sessions.length !== 1 || !artists) return null;
+
+        const [{ work, begin }] = sessions;
+        if (match.firstReleaseDate && begin >= match.firstReleaseDate + "~") return null;
+        const details = await fetchMusicBrainz("work/" + work.id + "?fmt=json&inc=recording-rels", { endpoint: "work" });
+        const title = recording.title.toLowerCase();
+        const ids = [...new Set(details.relations.filter(relation =>
+            relation.type === "performance" && !relation.attributes?.length &&
+            relation.begin === begin && relation.end === begin &&
+            mbidPattern.test(relation.recording?.id) && relation.recording.id !== match.id &&
+            !relation.recording.video && relation.recording.title?.toLowerCase() === title
+        ).map(relation => relation.recording.id))];
+
+        let earliest = match;
+        for (let offset = 0; offset < ids.length; offset += 25) {
+            const batch = ids.slice(offset, offset + 25);
+            const query = batch.map(id => "rid:" + id).join(" OR ");
+            const params = new URLSearchParams({ query, fmt: "json", limit: batch.length });
+            const page = await fetchMusicBrainz("recording?" + params, {
+                endpoint: "session-search", batch_size: batch.length,
+            });
+            for (const candidate of page.recordings) {
+                if (batch.includes(candidate.id) && artistIds(candidate) === artists &&
+                    candidate["first-release-date"] + "~" >= begin) {
+                    earliest = earlierRecording(earliest, candidate);
+                }
+            }
+        }
+        return earliest === match ? null : earliest;
+    }
+
+    function recordingWithOriginalRelease(isrc) {
+        const match = recordingCache.get(isrc) || null;
+        const originalRelease = originalReleaseCache.get(match?.id);
+        return originalRelease ? { ...match, originalRelease } : match;
+    }
+
+    async function attachOriginalRelease(isrc) {
+        const match = recordingCache.get(isrc);
+        if (match && !originalReleaseCache.has(match.id)) {
+            originalReleaseCache.set(match.id, await findOriginalRelease(match));
         }
     }
 
@@ -132,25 +192,32 @@
         const isrcs = new Set();
         for (const { track, isrc } of songs) {
             if (!isrcPattern.test(isrc)) continue;
-            trackIsrcs.set(track.id, isrc);
+            trackRecordingKeys.set(track.id, { isrc, remastered: remasterPattern.test(track.title) });
             isrcs.add(isrc);
         }
         await queueRecordingLookup(async () => {
             const missing = [...isrcs].filter(isrc => !recordingCache.has(isrc) && !searchMisses.has(isrc)).sort();
             if (missing.length) await searchRecordings(missing);
+            for (const { track } of songs) {
+                const key = trackRecordingKeys.get(track.id);
+                if (key?.remastered) await attachOriginalRelease(key.isrc);
+            }
         });
-        return songs.map(({ track, isrc }) => ({ ...track, recording: recordingCache.get(isrc) || null }));
+        return songs.map(({ track, isrc }) => ({ ...track, recording: recordingWithOriginalRelease(isrc) }));
     }
 
     async function recordingForTrack(id) {
-        const isrc = trackIsrcs.get(id);
-        if (!isrc) return null;
+        const key = trackRecordingKeys.get(id);
+        if (!key) return null;
+        const { isrc, remastered } = key;
         await queueRecordingLookup(async () => {
-            if (recordingCache.has(isrc)) return;
-            const result = await fetchRecordingPage("isrc/" + isrc + "?fmt=json", { endpoint: "isrc", batch_size: 1 });
-            recordingCache.set(isrc, result?.recordings.reduce(earlierRecording, null) ?? null);
+            if (!recordingCache.has(isrc)) {
+                const result = await fetchMusicBrainz("isrc/" + isrc + "?fmt=json", { endpoint: "isrc", batch_size: 1 });
+                recordingCache.set(isrc, result?.recordings.reduce(earlierRecording, null) ?? null);
+            }
+            if (remastered) await attachOriginalRelease(isrc);
         });
-        return recordingCache.get(isrc) || null;
+        return recordingWithOriginalRelease(isrc);
     }
 
     const hitsterPlaylists = new Map([

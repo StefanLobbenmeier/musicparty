@@ -56,6 +56,14 @@ class PartyTest {
     }
 
     @Test
+    fun aRemasterUsesTheOriginalReleaseInYearAndDecadeAnswers() {
+        val recording = Recording("remaster", "2015-11-06", OriginalRelease("original", "1963-11-29"))
+        val track = song(1, 1, 2015).copy(recording = recording)
+        assertEquals("1963", Category.Year.answer(track))
+        assertEquals("1960s", Category.Decade.answer(track))
+    }
+
+    @Test
     fun orderedDraftUsesProviderAndTrackIdentity() {
         val track = song(1,1)
         val alternate = track.copy(provider = "another")
