@@ -94,7 +94,7 @@ internal fun ColumnScope.Bingo(
     }
 
     fun deal(song: Song) {
-        round = if (classic) Round(song, Shade.Violet, Category.Year)
+        round = if (classic) Round(song, Shade.Purple, Category.Year)
             else Round.draw(song, round, enabled = enabled)
         provider.preparePlayback()
         if (classic) playRound() else stage = Stage.Spin
@@ -241,7 +241,7 @@ internal fun ColumnScope.Bingo(
         return
     }
 
-    val tint = Color(current.shade.hex)
+    val tint = if (classic) Color(0xFFC0A3FF) else current.shade.color
     val status by provider.playback.collectAsState()
     val elapsed by provider.position.collectAsState()
     val guessing = stage == Stage.Guess
@@ -388,7 +388,7 @@ private fun RoundHistory(history: List<Round>, classic: Boolean) {
     LaunchedEffect(history.size) { scroll.scrollToItem(latest) }
     LazyRow(Modifier.fillMaxWidth(), state = scroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(entries) { index, round ->
-            val tint = if (classic) Accent else Color(round.shade.hex)
+            val tint = if (classic) Accent else round.shade.color
             val label = if (classic) "${round.song.releaseYear} · ${round.song.title}"
                 else "${round.shade} · ${round.category.answer(round.song)}"
             Text(label, Modifier.clip(CircleShape).background(Panel)
@@ -448,7 +448,7 @@ private fun ColumnScope.Wheel(round: Round, reduced: Boolean, play: () -> Unit) 
                 }
             }
         }
-        ring(Shade.entries.map { it.name }, Shade.entries.map { Color(it.hex) }, round.shade.ordinal, radius, outer.value)
+        ring(Shade.entries.map { it.name }, Shade.entries.map { it.color }, round.shade.ordinal, radius, outer.value)
         ring(categories.map { it.label }, listOf(Ink, Mist, Ink, Mist), categories.indexOf(round.category), radius*.7f, inner.value)
         drawCircle(Navy, radius*.2f)
         star(center.x, center.y, radius*.14f, Ink)

@@ -1,5 +1,6 @@
 package de.musicparty
 
+import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -119,8 +120,12 @@ internal fun orderBingoTracks(songs: List<Song>, previous: Song?): List<Song> {
     }
 }
 
-enum class Shade(val hex: Long) {
-    Coral(0xFFFF856D), Yellow(0xFFFFDC56), Green(0xFF80E4AD), Blue(0xFF7FCAFF), Violet(0xFFC0A3FF)
+enum class Shade(val color: Color) {
+    Pink(Color(0xFFFF69B4)),
+    Purple(Color.hsl(269f, 0.45f, 0.55f)),
+    Yellow(Color(0xFFFFD700)),
+    Cyan(Color(0xFF00BFFF)),
+    Green(Color.hsl(115f, 0.50f, 0.48f)),
 }
 
 enum class Category(val prompt: String) {
