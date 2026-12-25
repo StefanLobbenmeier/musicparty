@@ -66,6 +66,24 @@ class BingoQueueTest {
     }
 
     @Test
+    fun keepsARecurringArtistFromTakingOverTheOpeningRounds() = runTest {
+        val recurringArtistYears = listOf(1960, 1980, 1970, 1970, 1970, 1970)
+        val otherYears = List(13) { 1960 } + List(15) { 1980 } + List(7) { 1990 } + List(9) { null }
+        val tracks = (recurringArtistYears + otherYears).mapIndexed { index, year ->
+            song(index, artist = if (index < recurringArtistYears.size) 0 else index).copy(year = year)
+        }
+        val queue = BingoQueue(tracks, "spotify", Random(42))
+        val resolve: suspend (List<String>) -> List<Song> = { ids -> ids.map { tracks[it.toInt()] } }
+
+        var previous: Song? = null
+        val ordered = List(tracks.size) {
+            assertNotNull(queue.next(previous, resolve)).also { previous = it }
+        }
+        assertEquals(tracks.toSet(), ordered.toSet())
+        assertEquals(1, ordered.take(8).count { it.artists.first().id == "0" })
+    }
+
+    @Test
     fun considersThePreviousReleaseYearWhenOrderingTheNextBatch() = runTest {
         val tracks = List(52) { song(it) }
         val queue = BingoQueue(tracks, "spotify", Random(42))
