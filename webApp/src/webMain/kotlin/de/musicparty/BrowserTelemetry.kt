@@ -3,7 +3,7 @@ package de.musicparty
 import kotlinx.coroutines.CancellationException
 
 internal external object MusicPartyTelemetry {
-    fun capture(operation: String, type: String, stack: String, status: Int, output: String, mode: String)
+    fun capture(operation: String, type: String, stack: String, status: Int, output: String, mode: String, spotifyReason: String)
     fun breadcrumb(message: String, output: String, mode: String)
 }
 
@@ -13,9 +13,10 @@ internal fun reportException(
     status: Int? = null,
     output: String = "",
     mode: String = "",
+    spotifyReason: String = "",
 ) {
     if (error is CancellationException) return
     MusicPartyTelemetry.capture(
-        operation, error::class.simpleName ?: "Exception", error.stackTraceToString(), status ?: 0, output, mode,
+        operation, error::class.simpleName ?: "Exception", error.stackTraceToString(), status ?: 0, output, mode, spotifyReason,
     )
 }
