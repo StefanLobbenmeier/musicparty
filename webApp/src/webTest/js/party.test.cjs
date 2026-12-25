@@ -196,6 +196,63 @@ test("Bingo keeps playable tracks with their Spotify year during MusicBrainz thr
     });
 });
 
+test("the Beatles remaster uses the original session release in Bingo and when scanned", async () => {
+    const spotifyId = "4pbG9SUmWIvsROVLF0zF9s";
+    const isrc = "GBUM71505904";
+    const remasterId = "a5bd7020-119b-49e1-9bc4-6964b99db602";
+    const originalId = "e9433409-2786-4194-8dfb-9427e6ba34d2";
+    const coverId = "026fa041-3917-4c73-9079-ed16e36f20f8";
+    const liveId = "b6ba6e05-53b2-435a-939d-1033cf61bde6";
+    const workId = "14f552db-5921-3699-a807-a0b944d9f725";
+    const artistCredit = [{ artist: { id: "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d" } }];
+    const title = "I Want to Hold Your Hand";
+    const release = (id, date) => ({ id, "first-release-date": date, "artist-credit": artistCredit });
+    const performance = { type: "performance", begin: "1963-10-17", end: "1963-10-17", attributes: [] };
+    const beatlesTrack = {
+        ...track, id: spotifyId, name: title + " - Remastered 2015",
+        album: { release_date: "2015" }, external_ids: { isrc },
+    };
+    const requests = [];
+    const { request } = services({
+        ["tracks?ids=" + spotifyId]: { tracks: [beatlesTrack] },
+        ["tracks/" + spotifyId]: beatlesTrack,
+    }, url => {
+        requests.push(url.pathname);
+        const query = url.searchParams.get("query");
+        const result = data => ({ ok: true, json: () => data });
+        if (query === "isrc:(" + isrc + ")") {
+            return result({ count: 1, recordings: [{ ...release(remasterId, "2015-11-06"), isrcs: [isrc] }] });
+        }
+        if (url.pathname === "/ws/2/recording/" + remasterId) {
+            return result({ ...release(remasterId, "2015-11-06"), title, relations: [
+                { ...performance, work: { id: workId } },
+            ] });
+        }
+        if (url.pathname === "/ws/2/work/" + workId) {
+            return result({ id: workId, relations: [
+                ...[remasterId, originalId, coverId].map(id => ({ ...performance, recording: { id, title } })),
+                { ...performance, attributes: ["live"], recording: { id: liveId, title } },
+            ] });
+        }
+        assert.equal(query, "rid:" + originalId + " OR rid:" + coverId);
+        return result({ count: 2, recordings: [
+            { ...release(coverId, "1963-11-01"), "artist-credit": [{ artist: { id: "other-artist" } }] },
+            release(originalId, "1963-11-29"),
+        ] });
+    });
+
+    const [song] = await request("resolveForBingo", "", spotifyId);
+    assert.equal(song.id, spotifyId);
+    assert.equal(song.year, 2015);
+    assert.deepEqual(song.recording, {
+        id: remasterId, firstReleaseDate: "2015-11-06",
+        originalRelease: { id: originalId, firstReleaseDate: "1963-11-29" },
+    });
+    assert.deepEqual(await request("resolveScannedTrack", "", "spotify:track:" + spotifyId), song);
+    assert.deepEqual(requests, ["/ws/2/recording", "/ws/2/recording/" + remasterId,
+        "/ws/2/work/" + workId, "/ws/2/recording"]);
+});
+
 test("MusicBrainz diagnostics distinguish browser request failures from invalid JSON", async () => {
     const responses = {
         ["tracks?ids=" + id]: { tracks: [{ ...track, external_ids: { isrc: "QM7282022872" } }] }

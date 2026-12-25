@@ -318,7 +318,7 @@ private fun ReleaseDetails(round: Round, services: PartyServices) {
             }
         }
     }
-    val firstRelease = recording?.firstReleaseDate
+    val firstRelease = recording?.gameReleaseDate
     val label = when {
         firstRelease != null -> firstRelease
         song.year != null -> "${song.year} · Spotify"
@@ -332,6 +332,12 @@ private fun ReleaseDetails(round: Round, services: PartyServices) {
         Text("Spotify album year · ${song.year ?: "Unavailable"}", color = Mist)
         val match = recording
         if (match != null) {
+            match.originalRelease?.let { original ->
+                TextButton(onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${original.id}") }) {
+                    Text("Open original release in MusicBrainz")
+                }
+                match.firstReleaseDate?.let { Text("Spotify version first released · $it", color = Mist) }
+            }
             TextButton(onClick = { uriHandler.openUri("https://musicbrainz.org/recording/${match.id}") }) {
                 Text("Open MusicBrainz recording")
             }
