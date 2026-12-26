@@ -72,11 +72,12 @@ function exceptionWithFrames(operation, type, stack) {
 }
 
 globalThis.MusicPartyTelemetry = {
-    capture(operation, type, stack, status, output, mode, spotifyReason) {
+    capture(operation, type, stack, status, output, mode, spotifyReason, spotifyMessage) {
         const error = exceptionWithFrames(operation, type, stack);
         const tags = { operation };
         if (status) tags["spotify.http_status"] = String(status);
         if (spotifyReason) tags["spotify.reason"] = spotifyReason;
+        if (spotifyMessage) tags["spotify.message"] = spotifyMessage;
         if (output) tags["playback.output"] = output;
         if (mode) tags["playback.mode"] = mode;
         captureException(error, { tags, fingerprint: [operation, error.name, String(status || "")] });
