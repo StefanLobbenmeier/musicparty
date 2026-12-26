@@ -562,7 +562,7 @@ internal class SpotifyMusicProvider(
                 }
             },
             onError = { operation, type, stack ->
-                MusicPartyTelemetry.capture("spotify.sdk.$operation", type, stack, 0, "browser", playbackMode(playbackRequest), "")
+                MusicPartyTelemetry.capture("spotify.sdk.$operation", type, stack, 0, "browser", playbackMode(playbackRequest), "", "")
             },
             onTrack = { uri, title, paused, position ->
                 val request = playbackRequest
@@ -672,7 +672,12 @@ internal class SpotifyMusicProvider(
             is SpotifyRatelimitedException -> 429
             else -> null
         }
-        reportException(operation, error, status, output, playbackMode(request), spotifyReason = spotifyErrorReason(error).orEmpty())
+        val diagnostics = spotifyErrorDiagnostics(error)
+        reportException(
+            operation, error, status, output, playbackMode(request),
+            spotifyReason = (diagnostics?.reason ?: diagnostics?.message).orEmpty(),
+            spotifyMessage = diagnostics?.message.orEmpty(),
+        )
     }
 
     private class BrowserPlayerFailure(message: String) : IllegalStateException(message)
@@ -726,7 +731,9 @@ private val spotifyErrorMessages = listOf(
     "API rate limit exceeded",
 )
 
-internal fun spotifyErrorReason(error: Throwable): String? {
+internal data class SpotifyErrorDiagnostics(val reason: String?, val message: String?)
+
+internal fun spotifyErrorDiagnostics(error: Throwable): SpotifyErrorDiagnostics? {
     val response = when (error) {
         is SpotifyException.BadRequestException -> error
         is SpotifyException.ReAuthenticationNeededException -> error.cause as? SpotifyException.BadRequestException
@@ -734,14 +741,15 @@ internal fun spotifyErrorReason(error: Throwable): String? {
     } ?: return null
     val status = response.statusCode ?: return null
     val reason = response.reason?.substringBefore(" URL: ")?.trim()
-    if (reason != null && reason.length <= 64 && spotifyReasonCode.matches(reason)) return reason
+    val safeReason = reason?.takeIf { it.length <= 64 && spotifyReasonCode.matches(it) }
 
     // The dependency can include credentials, full URLs, or raw bodies in its exception message.
-    // Only keep recognized Spotify messages when the response has no usable reason code.
+    // Keep only recognized Spotify messages, even when a reason code is present.
     val prefix = "Received Status Code $status. Error cause: "
-    val message = response.message?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix) ?: return null
-    val description = response.reason?.let { message.removeSuffix(". Reason: $it") } ?: message
-    return spotifyErrorMessages.firstOrNull { it.equals(description.trim().trimEnd('.'), ignoreCase = true) }
+    val message = response.message?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)
+    val description = response.reason?.let { message?.removeSuffix(". Reason: $it") } ?: message
+    val safeMessage = spotifyErrorMessages.firstOrNull { it.equals(description?.trim()?.trimEnd('.'), ignoreCase = true) }
+    return SpotifyErrorDiagnostics(safeReason, safeMessage)
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)
